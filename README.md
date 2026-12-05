@@ -10,11 +10,9 @@ Built on the same skeleton as [greek-reader](https://github.com/davidhansonc/gre
 pipeline/      Python: Project Gutenberg → spanish.db (SQLite); see pipeline/README.md
   fetch.py         download the catalog and each Spanish book's RDF + HTML into corpora/gutenberg/ (exit 10 = new books)
   parse_html.py    split one book into chapters (with parts) and paragraphs
-  build_db.py      build spanish.db; applies corrections.json
+  build_db.py      build spanish.db
   test_books.py    structure checks on Quijote, Lazarillo, Marianela
   overrides.yaml   title and name fixes, exclusions
-  corrections.json text fixes found while reading
-  corrections_tool.py  merge app exports, list fixes, write errata text
   check_report.py  CI guard: fail if the library shrank
   make_manifest.py write manifest.json for the app's updater
 corpora/       downloaded books (git-ignored)
@@ -53,26 +51,9 @@ dev build. The full database is meant to be downloaded by the app instead.
 | `meta` | `built_at, schema_version, corpus_versions` |
 
 Row ids change on every rebuild. Anything saved in the app (reading position,
-last chapter, corrections) is keyed by work key `gutenberg:<pg_id>` + chapter ref +
+last chapter) is keyed by work key `gutenberg:<pg_id>` + chapter ref +
 paragraph number `n`. Chapter refs are the chapter's position in the work ("1", "2", ...),
-so a change to how a book is split can move saved positions; corrections then show as stale.
-
-## Fixing errors in the texts
-
-1. **In the app:** select the wrong text (within one paragraph), choose **Fix**, type the
-   correction, and pick a kind. The fix shows right away with a light tint. It is saved on
-   the phone and laid over spanish.db, so it survives library updates.
-2. **Export:** Settings → Text corrections → **Save file**, then get `corrections.json` onto
-   your computer.
-3. **Merge into the repo:**
-   ```bash
-   cd pipeline
-   python corrections_tool.py merge ~/Downloads/corrections.json
-   git add corrections.json && git commit -m "Text corrections" && git push
-   ```
-   The push triggers *Build library*, which bakes the fixes into the published spanish.db.
-4. **Report upstream:** `python corrections_tool.py issues` prints tables to send to
-   Project Gutenberg's errata address.
+so a change to how a book is split can move saved positions.
 
 ## Selection tools
 
@@ -86,3 +67,9 @@ own release URL). While the repository is private, enter a GitHub token in the a
 (on the first-run screen or in Settings → Library downloads): a fine-grained token
 limited to this repository with read-only Contents access. The app then fetches the
 release files through the GitHub API. A public repository needs no token.
+
+## Keys backup file
+
+Settings → Backup file saves the Anthropic API key, model and GitHub token to a JSON file on
+the phone (e.g. Documents), and keeps it up to date when they change. After a reinstall, use
+Restore (on the first-run screen or in Settings). Restore also reads the Greek reader's file.

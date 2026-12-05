@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -26,17 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
@@ -44,22 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.spanishreader.data.AiSettings
-import app.spanishreader.data.Correction
-import app.spanishreader.data.CorrectionStore
-import app.spanishreader.data.FixSpan
 import app.spanishreader.data.Library
 import app.spanishreader.data.Paragraph
-import app.spanishreader.data.Patcher
 import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 @Composable
 fun ReaderScreen(
     library: Library,
     prefs: ReadingPrefs,
     ai: AiSettings,
-    corrections: CorrectionStore,
     chapterId: Long,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -69,10 +56,6 @@ fun ReaderScreen(
     val paragraphs = rememberQuery(library, chapterId) { library.paragraphs(chapterId) }
     var fontSize by remember { mutableFloatStateOf(prefs.fontSize) }
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
-    var fixTarget by remember { mutableStateOf<FixTarget?>(null) }
-    var fixMessage by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<Correction?>(null) }
-    val scope = rememberCoroutineScope()
 
     val title = ctx?.let {
         if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.fullLabel}" else it.work.displayTitle
@@ -97,17 +80,6 @@ fun ReaderScreen(
         val chapterRef = ctx.chapter.ref
         LaunchedEffect(chapterId) { prefs.saveLastRead(workKey, chapterRef, title) }
 
-        // Your corrections (CorrectionStore) laid over the library text, with the changed spans marked.
-        val fixes = corrections.forChapter(workKey, chapterRef)
-        val shown = remember(paragraphs, fixes) {
-            val byParagraph = fixes.groupBy { it.n }
-            paragraphs.map { p ->
-                val cs = byParagraph[p.n] ?: return@map Shown(p, emptyList())
-                val patched = Patcher.apply(p.text, cs)
-                Shown(p.copy(text = patched.text), patched.spans)
-            }
-        }
-
         // Restore the saved position by paragraph number (row ids change between library versions).
         val startIndex = remember(paragraphs) {
             prefs.position(workKey, chapterRef)?.let { pos ->
@@ -130,39 +102,14 @@ fun ReaderScreen(
             ctx.chapter.fullLabel.takeIf { ctx.work.chapterCount > 1 },
         ).joinToString(", ")
         val view = LocalView.current
-        val toolbar = remember(view, shown) {
+        val toolbar = remember(view, paragraphs) {
             ReaderTextToolbar(
                 view,
                 onAiAction = { action, text ->
-                    val texts = shown.map { it.paragraph }
-                    aiTarget = AiTarget(action, text, contextAround(texts, text, listState.firstVisibleItemIndex), source)
-                },
-                onFix = { text ->
-                    // Fixes are anchored in the library's own text, so look the selection up there.
-                    val sel = Patcher.nfc(text)
-                    val first = listState.firstVisibleItemIndex
-                    val hits = paragraphs.indices.filter { sel in Patcher.flat(paragraphs[it].text) }
-                    if (hits.isEmpty()) {
-                        fixMessage = if (shown.any { sel in Patcher.flat(it.paragraph.text) }) {
-                            "That selection includes text you've already corrected. Delete that correction " +
-                                "(Settings → Text corrections) and make one fix covering both."
-                        } else {
-                            "Select text within a single paragraph or stanza."
-                        }
-                    } else {
-                        val i = hits.minBy { if (it >= first) it - first else first - it + paragraphs.size }
-                        val p = paragraphs[i]
-                        fixTarget = FixTarget(
-                            paragraph = p,
-                            selection = sel,
-                            offsets = Patcher.occurrences(p.text, sel),
-                            citation = listOfNotNull(chapterRef, "¶${p.n}").joinToString(" "),
-                        )
-                    }
+                    aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
             )
         }
-
         CompositionLocalProvider(LocalTextToolbar provides toolbar) { SelectionContainer {
             LazyColumn(
                 state = listState,
@@ -174,13 +121,11 @@ fun ReaderScreen(
                     bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
             ) {
-                // Tapping tinted (corrected) text opens that fix for editing.
-                val onFixTap: (String) -> Unit = { id -> editing = fixes.firstOrNull { it.id == id } }
-                itemsIndexed(shown, key = { _, s -> s.paragraph.id }) { _, s ->
+                itemsIndexed(paragraphs, key = { _, p -> p.id }) { _, p ->
                     when {
-                        s.paragraph.isVerse -> Stanza(s, fontSize, onFixTap)
-                        s.paragraph.isHeading -> Subheading(s, fontSize)
-                        else -> ProseBlock(s, fontSize, onFixTap)
+                        p.isVerse -> Stanza(p, fontSize)
+                        p.isHeading -> Subheading(p, fontSize)
+                        else -> ProseBlock(p, fontSize)
                     }
                 }
                 item {
@@ -201,46 +146,6 @@ fun ReaderScreen(
                 onOpenSettings = { aiTarget = null; onOpenSettings() },
             )
         }
-
-        fixTarget?.let { t ->
-            FixTextDialog(
-                target = t,
-                onDismiss = { fixTarget = null },
-                onSave = { corrected, occurrence, kind, note ->
-                    fixTarget = null
-                    scope.launch {
-                        corrections.add(
-                            workKey = workKey, chapterRef = chapterRef, n = t.paragraph.n,
-                            original = t.selection, corrected = corrected, occurrence = occurrence,
-                            kind = kind, note = note, source = ctx.work.source, label = title,
-                        )
-                    }
-                },
-            )
-        }
-
-        editing?.let { c ->
-            EditFixDialog(
-                correction = c,
-                onDismiss = { editing = null },
-                onSave = { corrected, kind, note ->
-                    editing = null
-                    scope.launch { corrections.update(c.id, corrected, kind, note) }
-                },
-                onDelete = {
-                    editing = null
-                    scope.launch { corrections.delete(setOf(c.id)) }
-                },
-            )
-        }
-
-        fixMessage?.let { msg ->
-            AlertDialog(
-                onDismissRequest = { fixMessage = null },
-                confirmButton = { TextButton(onClick = { fixMessage = null }) { Text("OK") } },
-                text = { Text(msg) },
-            )
-        }
     }
 }
 
@@ -250,7 +155,7 @@ fun ReaderScreen(
  */
 private fun contextAround(paragraphs: List<Paragraph>, selection: String, visibleIndex: Int): String {
     val probe = selection.take(40)
-    val hit = paragraphs.indexOfFirst { probe in Patcher.flat(it.text) }
+    val hit = paragraphs.indexOfFirst { probe in it.text.replace('\n', ' ') }
     val center = if (hit >= 0) hit else visibleIndex.coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0))
     val from = (center - 2).coerceAtLeast(0)
     val to = (center + 2).coerceAtMost(paragraphs.size - 1)
@@ -260,32 +165,11 @@ private fun contextAround(paragraphs: List<Paragraph>, selection: String, visibl
     }.take(4000)
 }
 
-/** A paragraph as displayed: corrections applied, [fixed] = where each correction landed. */
-private data class Shown(val paragraph: Paragraph, val fixed: List<FixSpan>)
-
-/** Corrected text gets a light tint so you can see what differs from the library. */
-@Composable
-private fun fixedStyle() = TextLinkStyles(style = SpanStyle(background = MaterialTheme.colorScheme.tertiaryContainer))
-
-/** Tint each corrected span and make it tappable; [base] = where the paragraph text starts in the builder. */
-private fun AnnotatedString.Builder.markFixes(
-    fixed: List<FixSpan>, base: Int, style: TextLinkStyles, onTap: (String) -> Unit,
-) {
-    fixed.forEach { f ->
-        val link = LinkAnnotation.Clickable(tag = f.id, styles = style) { onTap(f.id) }
-        addLink(link, base + f.range.first, base + f.range.last + 1)
-    }
-}
-
 /** Poetry: one stanza per paragraph, every line break kept, a blank line between stanzas. */
 @Composable
-private fun Stanza(s: Shown, fontSize: Float, onFixTap: (String) -> Unit) {
-    val style = fixedStyle()
+private fun Stanza(p: Paragraph, fontSize: Float) {
     Text(
-        buildAnnotatedString {
-            append(s.paragraph.text)
-            markFixes(s.fixed, 0, style, onFixTap)
-        },
+        p.text,
         fontFamily = ReaderFont,
         fontSize = fontSize.sp,
         lineHeight = (fontSize * 1.45f).sp,
@@ -298,14 +182,9 @@ private fun Stanza(s: Shown, fontSize: Float, onFixTap: (String) -> Unit) {
  * (a dialogue line or a short quoted verse) is kept as a line break.
  */
 @Composable
-private fun ProseBlock(s: Shown, fontSize: Float, onFixTap: (String) -> Unit) {
-    val style = fixedStyle()
-    val text = buildAnnotatedString {
-        append(s.paragraph.text)
-        markFixes(s.fixed, 0, style, onFixTap)
-    }
+private fun ProseBlock(p: Paragraph, fontSize: Float) {
     Text(
-        text,
+        p.text,
         fontFamily = ReaderFont,
         fontSize = fontSize.sp,
         lineHeight = (fontSize * 1.5f).sp,
@@ -317,9 +196,9 @@ private fun ProseBlock(s: Shown, fontSize: Float, onFixTap: (String) -> Unit) {
 
 /** A heading inside a chapter (a letter's opening, a scene title): centered, no indent. */
 @Composable
-private fun Subheading(s: Shown, fontSize: Float) {
+private fun Subheading(p: Paragraph, fontSize: Float) {
     Text(
-        s.paragraph.text,
+        p.text,
         fontFamily = ReaderFont,
         fontSize = (fontSize * 0.95f).sp,
         fontWeight = FontWeight.SemiBold,

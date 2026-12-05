@@ -48,14 +48,6 @@ def main(argv=None):
     for key in removed[:50]:
         print("  removed:", key)
 
-    # Corrections never block publishing; stale ones just need a look.
-    fx = new.get("corrections") or {}
-    if fx:
-        print(f"corrections: {fx.get('applied', 0)} applied, {len(fx.get('built_in', []))} already upstream, "
-              f"{len(fx.get('stale', []))} stale")
-        for c in fx.get("stale", [])[:50]:
-            print(f"  stale: {c['work_key']} {c['citation']}  {c['original']!r} ({c['reason']})")
-
     if not ok:
         print("Library shrank by more than the allowed amount; not publishing.")
         return 1

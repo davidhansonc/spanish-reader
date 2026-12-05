@@ -13,15 +13,14 @@ import app.spanishreader.data.AiAction
 
 /**
  * Replaces the standard text-selection menu in the reader with
- * Translate / Parse / Define / Fix / Copy / Select all.
+ * Translate / Parse / Define / Copy / Select all.
  *
  * Compose doesn't hand the selected text to a custom toolbar, so for the AI
- * and Fix actions we trigger Copy and read the text back from the clipboard.
+ * actions we trigger Copy and read the text back from the clipboard.
  */
 class ReaderTextToolbar(
     private val view: View,
     private val onAiAction: (AiAction, String) -> Unit,
-    private val onFix: (String) -> Unit,
 ) : TextToolbar {
 
     private var actionMode: ActionMode? = null
@@ -79,7 +78,6 @@ class ReaderTextToolbar(
         private fun populate(menu: Menu) {
             if (onCopy != null) {
                 AiAction.entries.forEachIndexed { i, a -> menu.add(Menu.NONE, i, i, a.label) }
-                menu.add(Menu.NONE, ID_FIX, 5, "Fix")
                 menu.add(Menu.NONE, ID_COPY, 10, android.R.string.copy)
             }
             if (onSelectAll != null) menu.add(Menu.NONE, ID_SELECT_ALL, 11, android.R.string.selectAll)
@@ -91,11 +89,6 @@ class ReaderTextToolbar(
                 ID_SELECT_ALL -> {
                     onSelectAll?.invoke()
                     return true      // keep the menu open on the larger selection
-                }
-                ID_FIX -> {
-                    onCopy?.invoke()
-                    val text = clipboardText().replace(Regex("\\s+"), " ").trim()
-                    if (text.isNotEmpty()) onFix(text)
                 }
                 else -> {
                     val action = AiAction.entries.getOrNull(id) ?: return false
@@ -121,6 +114,5 @@ class ReaderTextToolbar(
     private companion object {
         const val ID_COPY = 100
         const val ID_SELECT_ALL = 101
-        const val ID_FIX = 102
     }
 }

@@ -4,7 +4,7 @@ name: Build library
 
 on:
   push:
-    paths: [pipeline/corrections.json, pipeline/parse_html.py, pipeline/build_db.py, pipeline/overrides.yaml]
+    paths: [pipeline/parse_html.py, pipeline/build_db.py, pipeline/overrides.yaml]
   schedule:
     - cron: "23 10 1 * *"     # monthly: the 1st at 10:23 UTC
   workflow_dispatch:
