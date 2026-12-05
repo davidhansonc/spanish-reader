@@ -42,11 +42,13 @@ fun AuthorsScreen(
     library: Library,
     prefs: ReadingPrefs,
     onAuthor: (Long) -> Unit,
+    onLearners: () -> Unit,
     onContinue: (Long) -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val authors = rememberQuery(library) { library.authors() }
+    val learnerCount = rememberQuery(library) { library.learnerWorks().size } ?: 0
     val lastRead = remember { prefs.lastRead() }
     val continueId = rememberQuery(library, lastRead) {
         lastRead?.let { library.findChapter(it.workKey, it.chapterRef) }
@@ -105,6 +107,19 @@ fun AuthorsScreen(
                                 headlineContent = { Text(lastRead.label, fontFamily = ReaderFont) },
                             )
                         }
+                    }
+                }
+                if (learnerCount > 0 && filter.isEmpty()) {
+                    item(key = "learners") {
+                        ListItem(
+                            headlineContent = { Text("Learners") },
+                            supportingContent = {
+                                Text("Graded readers and school editions · " +
+                                    if (learnerCount == 1) "1 book" else "$learnerCount books")
+                            },
+                            modifier = Modifier.clickable { onLearners() },
+                        )
+                        HorizontalDivider()
                     }
                 }
                 items(shown, key = { it.id }) { a ->
@@ -173,6 +188,25 @@ fun ChaptersScreen(library: Library, workId: Long, onBack: () -> Unit, onChapter
                         Text("${b.paragraphCount}", style = MaterialTheme.typography.labelMedium)
                     },
                     modifier = Modifier.clickable { onChapter(b.id) },
+                )
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+fun LearnersScreen(library: Library, onBack: () -> Unit, onWork: (Work) -> Unit) {
+    val works = rememberQuery(library) { library.learnerWorks() }
+
+    ScreenScaffold(title = "Learners", subtitle = "Graded readers and school editions", onBack = onBack) { padding ->
+        if (works == null) return@ScreenScaffold Loading(padding)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            items(works, key = { it.id }) { w ->
+                ListItem(
+                    headlineContent = { Text(w.displayTitle, fontFamily = ReaderFont) },
+                    supportingContent = { Text(listOfNotNull(w.authorName, w.subtitle).joinToString(" · ")) },
+                    modifier = Modifier.clickable { onWork(w) },
                 )
                 HorizontalDivider()
             }

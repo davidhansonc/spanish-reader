@@ -9,7 +9,7 @@ import androidx.navigation.navArgument
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
 
-/** Authors -> Works -> Chapters -> Reader. Works with a single chapter skip the Chapters list. */
+/** Authors (or Learners) -> Works -> Chapters -> Reader. Works with a single chapter skip the Chapters list. */
 @Composable
 fun AppNav(library: Library, vm: LibraryViewModel) {
     val nav = rememberNavController()
@@ -21,6 +21,7 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 library = library,
                 prefs = vm.prefs,
                 onAuthor = { nav.navigate("works/$it") },
+                onLearners = { nav.navigate("learners") },
                 onContinue = { nav.navigate("reader/$it") },
                 onAbout = { nav.navigate("about") },
                 onSettings = { nav.navigate("settings") },
@@ -30,6 +31,16 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
             WorksScreen(
                 library = library,
                 authorId = entry.arguments!!.getLong("authorId"),
+                onBack = { nav.popBackStack() },
+                onWork = { work ->
+                    if (work.chapterCount == 1) nav.navigate("reader/${work.firstChapterId}")
+                    else nav.navigate("chapters/${work.id}")
+                },
+            )
+        }
+        composable("learners") {
+            LearnersScreen(
+                library = library,
                 onBack = { nav.popBackStack() },
                 onWork = { work ->
                     if (work.chapterCount == 1) nav.navigate("reader/${work.firstChapterId}")
