@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Open book launcher icon (108x108 adaptive-icon viewport). Placeholder until real art. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M30,38 Q42,34 53,40 L53,74 Q42,68 30,72 Z" android:fillColor="#FF000000"/>
+    <path android:pathData="M78,38 Q66,34 55,40 L55,74 Q66,68 78,72 Z" android:fillColor="#FF000000"/>
+    <path android:pathData="M35,46 Q42,44 49,47 M35,52 Q42,50 49,53 M35,58 Q42,56 49,59 M59,47 Q66,44 73,46 M59,53 Q66,50 73,52 M59,59 Q66,56 73,58"
+        android:strokeColor="#00000000" android:strokeWidth="1.4" android:strokeLineCap="round"/>
+</vector>

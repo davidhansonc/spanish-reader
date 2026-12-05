@@ -1,0 +1,26 @@
+# Corpora (fetched by pipeline/fetch.sh) and build outputs
+/corpora/
+/dist/
+pipeline/build_report.json
+__pycache__/
+*.pyc
+.venv/
+
+# Database (download it, or bundle a small dev build locally)
+app/src/main/assets/*.db
+
+# Android / Gradle
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# macOS
+.DS_Store

@@ -1,0 +1,16 @@
+# Manual fixes applied by build_db.py on top of Project Gutenberg's catalog.
+# Works are keyed by Gutenberg ebook number; authors by the key build_db.py derives
+# from the catalog name (e.g. "cervantes-saavedra-miguel-de").
+
+# Author display fixes: name, birth, death.
+authors: {}
+  # perez-galdos-benito: {name: "Benito Pérez Galdós"}
+
+# Per-work fixes:
+#   title: replace the catalog title
+#   form:  prose | verse | drama (when the automatic guess is wrong)
+works: {}
+  # "2000": {title: "Don Quijote"}
+
+# Ebook numbers to leave out (indexes, duplicates, dictionaries...).
+exclude_works: []

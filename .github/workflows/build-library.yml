@@ -1,0 +1,93 @@
+# Rebuilds spanish.db when Project Gutenberg adds Spanish texts, and publishes it
+# (spanish.db.gz + manifest.json) to the "library" release, where the app looks.
+name: Build library
+
+on:
+  push:
+    paths: [pipeline/corrections.json, pipeline/parse_text.py, pipeline/build_db.py, pipeline/overrides.yaml]
+  schedule:
+    - cron: "23 10 1 * *"     # monthly: the 1st at 10:23 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if the list of Spanish texts has not changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: build-library
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: library
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Get the previous release's corpus versions and report
+        run: |
+          mkdir -p corpora prev
+          gh release download "$TAG" --pattern VERSIONS --dir corpora || true
+          gh release download "$TAG" --pattern build_report.json --dir prev || true
+
+      # Texts already downloaded are kept between runs, so each run only fetches new ones.
+      - uses: actions/cache@v4
+        with:
+          path: corpora/gutenberg
+          key: gutenberg-${{ github.run_id }}
+          restore-keys: gutenberg-
+
+      - name: Run pipeline tests
+        run: python -m unittest discover -s pipeline/tests
+
+      - name: Fetch corpus
+        id: fetch
+        run: |
+          set +e
+          python pipeline/fetch.py
+          code=$?
+          set -e
+          if [ "$code" = 10 ] || [ "${{ inputs.force }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = 0 ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$code"
+          fi
+
+      - name: Build database
+        if: steps.fetch.outputs.changed == 'true'
+        run: python pipeline/build_db.py --out dist/spanish.db
+
+      - name: Compare with the previous build
+        if: steps.fetch.outputs.changed == 'true'
+        run: python pipeline/check_report.py prev/build_report.json pipeline/build_report.json
+
+      - name: Compress and write manifest
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          gzip -9 -k dist/spanish.db
+          python pipeline/make_manifest.py dist/spanish.db dist/spanish.db.gz \
+            --url "https://github.com/${{ github.repository }}/releases/download/$TAG/spanish.db.gz" \
+            --out dist/manifest.json
+
+      - name: Publish to the "library" release
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Library" --latest=false \
+              --notes "Spanish text database used by the app. Updated automatically by the Build library workflow."
+          fi
+          gh release upload "$TAG" dist/spanish.db.gz corpora/VERSIONS pipeline/build_report.json --clobber
+          # Manifest last, so the app never sees it pointing at a file still uploading.
+          gh release upload "$TAG" dist/manifest.json --clobber
