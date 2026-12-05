@@ -32,7 +32,11 @@ data class LibraryManifest(
  * New databases are written beside the old one and renamed over it, so a
  * failed download never leaves a broken library.
  */
-class LibraryInstaller(private val context: Context) {
+class LibraryInstaller(
+    private val context: Context,
+    /** GitHub token for a private repository's release files; blank for a public one. */
+    private val githubToken: () -> String = { "" },
+) {
 
     val dbFile = File(context.filesDir, DB_NAME)
     private val partFile = File(context.filesDir, "$DB_NAME.gz.part")
@@ -121,21 +125,70 @@ class LibraryInstaller(private val context: Context) {
         tmpFile.delete()
     }
 
+    /**
+     * Opens [url]. A github.com release-file URL is fetched through the GitHub API
+     * with the token when one is set, since a private repository's release files
+     * can't be downloaded without it.
+     */
     private fun open(url: String): HttpURLConnection {
+        val token = githubToken().trim()
+        val m = RELEASE_FILE.matchEntire(url)
+        if (token.isNotEmpty() && m != null) {
+            val (owner, repo, tag, name) = m.destructured
+            return openReleaseAsset(owner, repo, tag, name, token)
+        }
+        return connect(url, emptyMap(), followRedirects = true)
+    }
+
+    private fun openReleaseAsset(owner: String, repo: String, tag: String, name: String, token: String): HttpURLConnection {
+        val auth = mapOf("Authorization" to "Bearer $token", "X-GitHub-Api-Version" to "2022-11-28")
+        val release = connect(
+            "$API/repos/$owner/$repo/releases/tags/$tag",
+            auth + ("Accept" to "application/vnd.github+json"),
+            followRedirects = true,
+        ).let { c -> try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() } }
+        val assets = JSONObject(release).getJSONArray("assets")
+        val id = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .firstOrNull { it.getString("name") == name }?.getLong("id")
+            ?: throw IOException("The \"$tag\" release has no file named $name")
+        // The API answers with a redirect to a signed storage URL, which must be
+        // fetched without the GitHub token.
+        val c = connect(
+            "$API/repos/$owner/$repo/releases/assets/$id",
+            auth + ("Accept" to "application/octet-stream"),
+            followRedirects = false,
+        )
+        if (c.responseCode in 200..299) return c
+        val location = c.getHeaderField("Location")
+        c.disconnect()
+        if (location.isNullOrEmpty()) throw IOException("GitHub gave no download address for $name")
+        return connect(location, emptyMap(), followRedirects = true)
+    }
+
+    private fun connect(url: String, headers: Map<String, String>, followRedirects: Boolean): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
-        conn.instanceFollowRedirects = true
+        conn.instanceFollowRedirects = followRedirects
+        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         val code = conn.responseCode
-        if (code !in 200..299) {
+        if (code !in 200..299 && !(code in 300..399 && !followRedirects)) {
             conn.disconnect()
-            throw IOException("Server returned HTTP $code for $url")
+            val hint = when (code) {
+                401 -> " The GitHub token was rejected; check it in Settings."
+                404 -> if (headers.isEmpty()) " If the repository is private, add a GitHub token." else
+                    " Check that the token can read this repository."
+                else -> ""
+            }
+            throw IOException("Server returned HTTP $code for ${url.substringBefore('?')}.$hint")
         }
         return conn
     }
 
     companion object {
         const val DB_NAME = "spanish.db"
+        private const val API = "https://api.github.com"
+        private val RELEASE_FILE = Regex("https://github\\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/([^/?]+)")
         private const val BUFFER = 64 * 1024
         private const val SPACE_MARGIN = 50_000_000L
     }

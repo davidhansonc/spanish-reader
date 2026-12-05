@@ -39,9 +39,9 @@ sealed interface UpdateState {
 /** Owns the open Library and the install/update flow; survives rotation. */
 class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
-    val installer = LibraryInstaller(app)
     val prefs = ReadingPrefs(app)
     val ai = AiSettings(app)
+    val installer = LibraryInstaller(app) { ai.githubToken }
     val corrections = CorrectionStore(app)
 
     var state: LibraryState by mutableStateOf(LibraryState.Loading)
