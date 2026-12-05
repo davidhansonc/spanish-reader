@@ -28,7 +28,7 @@ python -m unittest discover -s tests   # offline checks on small HTML fixtures (
 | table | key columns |
 |---|---|
 | authors | pg_agent (Gutenberg agent id), name ("Benito Pérez Galdós"), name_inverted, birth, death |
-| works | pg_id, author_id, title, subtitle, other_authors, subjects, issued, heading_mode, chars |
+| works | pg_id, author_id, title, subtitle, other_authors, subjects, issued, heading_mode, chars, collection (`library` / `learners`) |
 | chapters | work_id, ref ("1", "2"…), part, label ("Capítulo II"), title ("Que trata de…"), ord |
 | paragraphs | chapter_id, n (1-based), kind (`p` prose, `v` verse, `h` subheading), text |
 
@@ -44,7 +44,12 @@ Save reading positions as `pg_id + chapter ref + paragraph n`; row ids change pe
 ## Known gaps
 
 - Footnote markers ("[1]") and note paragraphs are left in the text for now.
-- Bilingual books (`es; en`) are skipped.
-- Only works first written in Spanish: translations (a translator in the RDF, "Translations
-  into Spanish" or other-literature subjects, ancient authors) and readers for learners are
-  left out and listed under `not_original` in build_report.json. Fix misses in overrides.yaml.
+- Two collections (`works.collection`): `library`, only works first written in Spanish, and
+  `learners`, readers and school editions for Spanish learners (found from "Spanish language --
+  Readers/Textbooks..." subjects and titles like "... with notes and vocabulary").
+  Translations (a translator in the RDF, "Translations into Spanish" or other-literature
+  subjects, ancient authors) are left out of the library and listed under `not_original` in
+  build_report.json. Bilingual (`es; en`) books are kept only as learner books.
+  Fix misses in overrides.yaml (`keep_works`, `exclude_works`, `learners`, `library`).
+- Learner books' English notes and vocabulary are kept as chapters; their front pages are
+  less tidy than the literature's.

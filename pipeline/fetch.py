@@ -55,10 +55,11 @@ def get(url: str, tries: int = 4) -> bytes:
 
 
 def spanish_ids(catalog_csv: bytes) -> list[int]:
-    """Texts whose only language is Spanish ('es'); 'es; en' bilingual books are left out."""
+    """Texts in Spanish, alone or with another language ('es; en': often readers for learners,
+    which build_db.py keeps; it skips other bilingual books)."""
     rows = csv.DictReader(io.StringIO(catalog_csv.decode("utf-8")))
     return sorted(int(r["Text#"]) for r in rows
-                  if r["Type"] == "Text" and r["Language"].strip() == "es")
+                  if r["Type"] == "Text" and "es" in {l.strip() for l in r["Language"].split(";")})
 
 
 def book_dir(n: int) -> Path:

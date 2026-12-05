@@ -47,7 +47,7 @@ dev build. The full database is meant to be downloaded by the app instead.
 | table | columns |
 |---|---|
 | `authors` | `id, pg_agent, name, name_inverted, birth, death, sort_key` |
-| `works` | `id, author_id, pg_id, title, subtitle, other_authors, subjects, issued, heading_mode, chars, sort_key` |
+| `works` | `id, author_id, pg_id, title, subtitle, other_authors, subjects, issued, heading_mode, chars, collection, sort_key` (collection `library` or `learners`) |
 | `chapters` | `id, work_id, ref, part, label, title, ord` |
 | `paragraphs` | `id, chapter_id, n, kind, text` (kind `p` prose, `v` verse, `h` subheading) |
 | `meta` | `built_at, schema_version, corpus_versions` |

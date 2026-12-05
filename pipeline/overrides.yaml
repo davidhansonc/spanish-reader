@@ -17,6 +17,11 @@ works:
 # keep_works: books wrongly taken for translations. exclude_works: translations it missed.
 keep_works: []
 
+# Books for Spanish learners (readers, school editions with notes and vocabulary) are
+# found from subjects and titles and go in the "learners" collection. Fix misses here.
+learners: []   # put in the learners collection
+library: []    # keep in the main library, not learners
+
 # Leave these out of the database entirely.
 exclude_authors: []
 exclude_works: []

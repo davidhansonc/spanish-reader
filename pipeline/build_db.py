@@ -52,6 +52,7 @@ CREATE TABLE works      (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFE
                          pg_id INTEGER UNIQUE NOT NULL, title TEXT NOT NULL, subtitle TEXT,
                          other_authors TEXT, subjects TEXT, issued TEXT,
                          heading_mode TEXT NOT NULL, chars INTEGER NOT NULL,
+                         collection TEXT NOT NULL,     -- "library" (literature) | "learners"
                          sort_key TEXT NOT NULL);
 CREATE TABLE chapters   (id INTEGER PRIMARY KEY, work_id INTEGER NOT NULL REFERENCES works(id),
                          ref TEXT NOT NULL, part TEXT, label TEXT NOT NULL, title TEXT,
@@ -60,6 +61,7 @@ CREATE TABLE chapters   (id INTEGER PRIMARY KEY, work_id INTEGER NOT NULL REFERE
 CREATE TABLE paragraphs (id INTEGER PRIMARY KEY, chapter_id INTEGER NOT NULL REFERENCES chapters(id),
                          n INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL);
 CREATE INDEX works_author   ON works(author_id, sort_key);
+CREATE INDEX works_collection ON works(collection, sort_key);
 CREATE INDEX chapters_work  ON chapters(work_id, ord);
 CREATE INDEX paragraphs_ch  ON paragraphs(chapter_id, n);
 """
@@ -96,7 +98,18 @@ TRANSLATED_SUBJECT = re.compile(
     rf"translations? into spanish|^({OTHER_LIT}) (fiction|poetry|drama|literature|prose|essays|wit|"
     rf"letters|short stories)|^(epic|classical|didactic|narrative|lyric) poetry, ({OTHER_LIT})\b|"
     rf", ({OTHER_LIT})( --|$)", re.I)
-READER_SUBJECT = re.compile(r"spanish language -- (readers|textbooks|grammar|composition)", re.I)
+# Books for Spanish learners (David, 2026-12-05) go in their own collection, "learners":
+# graded readers and school editions with English notes and vocabulary. Many are
+# tagged Spanish + English, so for these the language rule is "includes es".
+READER_SUBJECT = re.compile(r"spanish language -- (readers|textbooks|grammar|composition|"
+                            r"conversation|study and teaching)", re.I)
+READER_TITLE = re.compile(r"\breader\b|with (introduction, )?(notes|exercises|vocabulary)|"
+                          r"notes and vocabulary|for (the use of )?(schools|students|beginners)", re.I)
+
+
+def is_learner_book(meta: Meta) -> bool:
+    text = " ".join(filter(None, [meta.title, meta.subtitle]))
+    return any(READER_SUBJECT.search(s) for s in meta.subjects) or bool(READER_TITLE.search(text))
 
 
 def not_original(meta: Meta) -> str | None:
@@ -106,8 +119,6 @@ def not_original(meta: Meta) -> str | None:
     for s in meta.subjects:
         if TRANSLATED_SUBJECT.search(s):
             return f"subject: {s}"
-        if READER_SUBJECT.search(s):
-            return f"reader for learners: {s}"
     old = [a for a in meta.authors if a.role == "creator" and a.death is not None and a.death < 1100]
     if old:                                  # Homer, Aesop, Ovid...: before written Castilian
         return f"author died {old[0].death}"
@@ -122,6 +133,8 @@ def load_overrides() -> dict:
     data["exclude_authors"] = {str(x) for x in data.get("exclude_authors") or []}
     data["exclude_works"] = {int(x) for x in data.get("exclude_works") or []}
     data["keep_works"] = {int(x) for x in data.get("keep_works") or []}
+    data["learners"] = {int(x) for x in data.get("learners") or []}
+    data["library"] = {int(x) for x in data.get("library") or []}
     return data
 
 
@@ -161,10 +174,12 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
         except (ParseError, etree.XMLSyntaxError, OSError) as e:
             stats["failed"].append(f"{n}: rdf: {e}")
             continue
-        if meta.languages != ["es"]:
+        learners = n in ov["learners"] or (n not in ov["library"] and is_learner_book(meta))
+        if "es" not in meta.languages or (meta.languages != ["es"] and not learners):
             stats["skipped"].append(f"{n}: language {meta.languages}")
             continue
-        why = None if n in ov["keep_works"] else not_original(meta)
+        # Learner books are kept even when adapted or translated; literature must be original.
+        why = None if learners or n in ov["keep_works"] else not_original(meta)
         if why:
             stats["not_original"].append(f"{n} {meta.title}: {why}")
             continue
@@ -200,13 +215,14 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
                   for a in meta.authors if a is not main]
         cur = db.execute(
             "INSERT INTO works(author_id, pg_id, title, subtitle, other_authors, subjects, issued,"
-            " heading_mode, chars, sort_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " heading_mode, chars, collection, sort_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (author_ids[key], n, title, w_ov.get("subtitle", meta.subtitle),
              "; ".join(others) or None, "; ".join(meta.subjects) or None, meta.issued,
-             book.heading_mode, book.chars, sort_key(title)))
+             book.heading_mode, book.chars, "learners" if learners else "library", sort_key(title)))
         work_id = cur.lastrowid
         stats["works"] += 1
         stats["works_list"].append({"pg_id": n, "title": title, "chapters": len(book.chapters),
+                                    "collection": "learners" if learners else "library",
                                     "mode": book.heading_mode, "chars": book.chars})
 
         rows = []
@@ -255,7 +271,7 @@ def main(argv=None):
     stats = build(args.out, set(args.only) if args.only else None, args.fts)
     args.report.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
     failed, skipped = stats.pop("failed"), stats.pop("skipped")
-    print(f"{len(stats.pop('not_original'))} translation(s)/readers left out; see {args.report.name}",
+    print(f"{len(stats.pop('not_original'))} translation(s) left out; see {args.report.name}",
           file=sys.stderr)
     stats.pop("works_list")
     fx = stats.pop("corrections")

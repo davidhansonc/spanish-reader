@@ -21,6 +21,8 @@ data class Work(
     val source: String,        // "gutenberg" (more sources later)
     val chapterCount: Int,
     val firstChapterId: Long,
+    val authorName: String,
+    val collection: String,    // "library" (written in Spanish) or "learners" (graded readers, school editions)
 ) {
     val displayTitle: String get() = title
 }
@@ -70,8 +72,9 @@ class Library private constructor(private val db: SQLiteDatabase) {
     fun meta(key: String): String? =
         query("SELECT value FROM meta WHERE key = ?", arrayOf(key)) { it.getString(0) }.firstOrNull()
 
+    /** Authors of the main library; learner books are listed separately. */
     fun authors(): List<Author> = query(
-        "$AUTHOR_SELECT GROUP BY a.id ORDER BY a.sort_key",
+        "$AUTHOR_SELECT WHERE w.collection = 'library' GROUP BY a.id ORDER BY a.sort_key",
         map = ::readAuthor,
     )
 
@@ -81,8 +84,15 @@ class Library private constructor(private val db: SQLiteDatabase) {
         ::readAuthor,
     ).firstOrNull()
 
-    fun works(authorId: Long): List<Work> =
-        query("$WORK_SELECT WHERE w.author_id = ? ORDER BY w.sort_key", arrayOf(authorId.toString()), ::readWork)
+    fun works(authorId: Long): List<Work> = query(
+        "$WORK_SELECT WHERE w.author_id = ? AND w.collection = 'library' ORDER BY w.sort_key",
+        arrayOf(authorId.toString()),
+        ::readWork,
+    )
+
+    /** Graded readers and school editions, by title. */
+    fun learnerWorks(): List<Work> =
+        query("$WORK_SELECT WHERE w.collection = 'learners' ORDER BY w.sort_key", map = ::readWork)
 
     fun work(id: Long): Work? =
         query("$WORK_SELECT WHERE w.id = ?", arrayOf(id.toString()), ::readWork).firstOrNull()
@@ -143,6 +153,7 @@ class Library private constructor(private val db: SQLiteDatabase) {
         id = c.getLong(0), authorId = c.getLong(1), key = c.getString(2),
         title = c.getString(3), subtitle = c.getStringOrNull(4), source = SOURCE,
         chapterCount = c.getInt(5), firstChapterId = c.getLong(6),
+        authorName = c.getString(7), collection = c.getString(8),
     )
 
     private fun readChapter(c: Cursor) = Chapter(
@@ -162,7 +173,8 @@ class Library private constructor(private val db: SQLiteDatabase) {
         private const val WORK_SELECT = """
             SELECT w.id, w.author_id, $WORK_KEY, w.title, w.subtitle,
                    (SELECT COUNT(*) FROM chapters c WHERE c.work_id = w.id),
-                   (SELECT c.id FROM chapters c WHERE c.work_id = w.id ORDER BY c.ord LIMIT 1)
+                   (SELECT c.id FROM chapters c WHERE c.work_id = w.id ORDER BY c.ord LIMIT 1),
+                   (SELECT a.name FROM authors a WHERE a.id = w.author_id), w.collection
             FROM works w"""
 
         private fun years(born: Int?, died: Int?): String? = when {
