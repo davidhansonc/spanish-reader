@@ -45,3 +45,6 @@ Save reading positions as `pg_id + chapter ref + paragraph n`; row ids change pe
 
 - Footnote markers ("[1]") and note paragraphs are left in the text for now.
 - Bilingual books (`es; en`) are skipped.
+- Only works first written in Spanish: translations (a translator in the RDF, "Translations
+  into Spanish" or other-literature subjects, ancient authors) and readers for learners are
+  left out and listed under `not_original` in build_report.json. Fix misses in overrides.yaml.

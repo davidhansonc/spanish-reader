@@ -11,6 +11,12 @@ works:
   2000: {title: "El ingenioso hidalgo don Quijote de la Mancha"}
   320: {title: "La vida de Lazarillo de Tormes y de sus fortunas y adversidades"}
 
+# Only works first written in Spanish go in. build_db.py leaves out books with a
+# translator, "Translations into Spanish"/other-literature subjects, readers for
+# learners and ancient authors (see not_original); build_report.json lists them.
+# keep_works: books wrongly taken for translations. exclude_works: translations it missed.
+keep_works: []
+
 # Leave these out of the database entirely.
 exclude_authors: []
 exclude_works: []

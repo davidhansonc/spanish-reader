@@ -402,6 +402,7 @@ NS = {
     "dcterms": "http://purl.org/dc/terms/",
     "pgterms": "http://www.gutenberg.org/2009/pgterms/",
     "dcam": "http://purl.org/dc/dcam/",
+    "marcrel": "http://id.loc.gov/vocabulary/relators/",   # trl translator, edt editor, ill ...
 }
 
 
@@ -443,7 +444,7 @@ def parse_rdf(path: Path) -> Meta:
         tag = etree.QName(child).localname
         ns = etree.QName(child).namespace
         role = tag if ns == NS["dcterms"] and tag == "creator" else (
-            tag if ns and "marcrel" in ns else None)
+            tag if ns == NS["marcrel"] else None)
         if role is None:
             continue
         for ag in child.iter(f"{{{NS['pgterms']}}}agent"):

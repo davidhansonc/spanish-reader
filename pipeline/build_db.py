@@ -85,6 +85,35 @@ def display_name(inverted: str) -> str:
     return n
 
 
+# Only works first written in Spanish (David, 2026-12-05). Gutenberg's "es" books also
+# hold translations (Homer, Dante, Dostoyevsky...) and annotated readers for English
+# speakers. These rules catch most; overrides.yaml can exclude or keep a book by hand.
+OTHER_LIT = (r"english|american|british|french|german|italian|russian|latin|greek|classical|"
+             r"portuguese|brazilian|catalan|galician|basque|arabic|hebrew|persian|sanskrit|"
+             r"chinese|japanese|danish|norwegian|swedish|dutch|flemish|polish|czech|hungarian|"
+             r"scandinavian|irish|scottish|provençal|provencal")
+TRANSLATED_SUBJECT = re.compile(
+    rf"translations? into spanish|^({OTHER_LIT}) (fiction|poetry|drama|literature|prose|essays|wit|"
+    rf"letters|short stories)|^(epic|classical|didactic|narrative|lyric) poetry, ({OTHER_LIT})\b|"
+    rf", ({OTHER_LIT})( --|$)", re.I)
+READER_SUBJECT = re.compile(r"spanish language -- (readers|textbooks|grammar|composition)", re.I)
+
+
+def not_original(meta: Meta) -> str | None:
+    """Why a book is not an original Spanish work, or None if it looks like one."""
+    if any(a.role == "trl" for a in meta.authors):
+        return "has a translator"
+    for s in meta.subjects:
+        if TRANSLATED_SUBJECT.search(s):
+            return f"subject: {s}"
+        if READER_SUBJECT.search(s):
+            return f"reader for learners: {s}"
+    old = [a for a in meta.authors if a.role == "creator" and a.death is not None and a.death < 1100]
+    if old:                                  # Homer, Aesop, Ovid...: before written Castilian
+        return f"author died {old[0].death}"
+    return None
+
+
 def load_overrides() -> dict:
     p = HERE / "overrides.yaml"
     data = (yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None) or {}
@@ -92,6 +121,7 @@ def load_overrides() -> dict:
     data["works"] = {int(k): v for k, v in (data.get("works") or {}).items()}
     data["exclude_authors"] = {str(x) for x in data.get("exclude_authors") or []}
     data["exclude_works"] = {int(x) for x in data.get("exclude_works") or []}
+    data["keep_works"] = {int(x) for x in data.get("keep_works") or []}
     return data
 
 
@@ -120,7 +150,7 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
     db.executescript(SCHEMA)
 
     stats = {"authors": 0, "works": 0, "chapters": 0, "paragraphs": 0,
-             "skipped": [], "failed": [], "works_list": []}
+             "skipped": [], "not_original": [], "failed": [], "works_list": []}
     author_ids: dict[str, int] = {}
 
     for n, rdf, html_path in books(only):
@@ -133,6 +163,10 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
             continue
         if meta.languages != ["es"]:
             stats["skipped"].append(f"{n}: language {meta.languages}")
+            continue
+        why = None if n in ov["keep_works"] else not_original(meta)
+        if why:
+            stats["not_original"].append(f"{n} {meta.title}: {why}")
             continue
         w_ov = ov["works"].get(n, {})
         title = w_ov.get("title", meta.title)
@@ -221,6 +255,8 @@ def main(argv=None):
     stats = build(args.out, set(args.only) if args.only else None, args.fts)
     args.report.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
     failed, skipped = stats.pop("failed"), stats.pop("skipped")
+    print(f"{len(stats.pop('not_original'))} translation(s)/readers left out; see {args.report.name}",
+          file=sys.stderr)
     stats.pop("works_list")
     fx = stats.pop("corrections")
     print(json.dumps(stats))
