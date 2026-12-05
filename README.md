@@ -7,22 +7,21 @@ Built on the same skeleton as [greek-reader](https://github.com/davidhansonc/gre
 ## Layout
 
 ```
-pipeline/      Python: Gutenberg plain text → spanish.db (SQLite)
-  fetch.py         download the catalog and every Spanish text into corpora/gutenberg/ (exit 10 = changed)
-  parse_text.py    split one ebook into chapters and paragraphs
-  build_db.py      build spanish.db from the downloaded texts
-  overrides.yaml   title, author and form fixes, exclusions
-  corrections.json text fixes found while reading (applied by build_db.py)
+pipeline/      Python: Project Gutenberg → spanish.db (SQLite); see pipeline/README.md
+  fetch.py         download the catalog and each Spanish book's RDF + HTML into corpora/gutenberg/ (exit 10 = new books)
+  parse_html.py    split one book into chapters (with parts) and paragraphs
+  build_db.py      build spanish.db; applies corrections.json
+  test_books.py    structure checks on Quijote, Lazarillo, Marianela
+  overrides.yaml   title and name fixes, exclusions
+  corrections.json text fixes found while reading
   corrections_tool.py  merge app exports, list fixes, write errata text
   check_report.py  CI guard: fail if the library shrank
   make_manifest.py write manifest.json for the app's updater
-  tests/           offline tests with two tiny fixture books
-corpora/       downloaded texts (git-ignored)
+corpora/       downloaded books (git-ignored)
 app/           Android app (Kotlin, Jetpack Compose), package app.spanishreader
 .github/workflows/
   android.yml          builds a debug APK on every push
-  pipeline-tests.yml   runs pipeline/tests on pipeline changes
-  build-library.yml    monthly (and on pipeline changes): rebuild spanish.db, publish it
+  build-library.yml    monthly (and on pipeline changes): fetch, test, rebuild spanish.db, publish it
 LICENSES/TEXTS.md      where the texts come from
 ```
 
@@ -32,10 +31,10 @@ LICENSES/TEXTS.md      where the texts come from
 cd pipeline
 python3 -m venv ../.venv && source ../.venv/bin/activate
 pip install -r requirements.txt
-python -m unittest discover -s tests       # offline checks
-python fetch.py --only 2000 15115          # a couple of books (quick dev build)
-python build_db.py --only 2000 15115
-python fetch.py                            # every Spanish text, ~900 books, slow on purpose
+python fetch.py --ids 2000 320 17340       # a few books (quick dev build)
+python test_books.py
+python build_db.py --only 2000 320 17340
+python fetch.py                            # every Spanish text (slow on purpose: 2 s between requests)
 python build_db.py
 ```
 
@@ -43,32 +42,20 @@ By default the database is written to `app/src/main/assets/spanish.db`. A databa
 in assets is copied into the app on first launch, which is handy for a small
 dev build. The full database is meant to be downloaded by the app instead.
 
-Quick check of one file:
-
-```bash
-python parse_text.py ../corpora/gutenberg/pg2000.txt
-```
-
-`fetch.py` waits a second between downloads, as Project Gutenberg asks of automated
-clients. Set `GUTENBERG_MIRROR` to use a mirror with the same `/cache/epub/` layout.
-
-## Database schema
+## Database schema (v1)
 
 | table | columns |
 |---|---|
-| `authors` | `id, key, name, birth_year, death_year, sort_key` |
-| `works` | `id, author_id, key, title, source, form, issued, sort_key` |
-| `chapters` | `id, work_id, ref, label, ord` (ref is NULL when a work is a single chapter) |
-| `paragraphs` | `id, chapter_id, n, text` |
+| `authors` | `id, pg_agent, name, name_inverted, birth, death, sort_key` |
+| `works` | `id, author_id, pg_id, title, subtitle, other_authors, subjects, issued, heading_mode, chars, sort_key` |
+| `chapters` | `id, work_id, ref, part, label, title, ord` |
+| `paragraphs` | `id, chapter_id, n, kind, text` (kind `p` prose, `v` verse, `h` subheading) |
 | `meta` | `built_at, schema_version, corpus_versions` |
 
-`works.key` is `source:id`, e.g. `gutenberg:2000`. `form` is `prose`, `verse` or `drama`.
-Verse paragraphs (stanzas) keep their line breaks.
-
 Row ids change on every rebuild. Anything saved in the app (reading position,
-last chapter, corrections) is keyed by work key + chapter ref + paragraph number `n`.
-Chapter refs are the chapter's position in the work ("1", "2", ...), so a change to
-how a book is split can move saved positions; corrections then show as stale.
+last chapter, corrections) is keyed by work key `gutenberg:<pg_id>` + chapter ref +
+paragraph number `n`. Chapter refs are the chapter's position in the work ("1", "2", ...),
+so a change to how a book is split can move saved positions; corrections then show as stale.
 
 ## Fixing errors in the texts
 

@@ -140,7 +140,7 @@ fun WorksScreen(library: Library, authorId: Long, onBack: () -> Unit, onWork: (W
                     headlineContent = { Text(w.displayTitle, fontFamily = ReaderFont) },
                     supportingContent = {
                         val parts = listOfNotNull(
-                            w.form.takeIf { it != "prose" },
+                            w.subtitle,
                             if (w.chapterCount > 1) "${w.chapterCount} chapters" else null,
                         )
                         if (parts.isNotEmpty()) Text(parts.joinToString(" · "))
@@ -166,7 +166,9 @@ fun ChaptersScreen(library: Library, workId: Long, onBack: () -> Unit, onChapter
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             items(chapters, key = { it.id }) { b ->
                 ListItem(
+                    overlineContent = b.part?.let { { Text(it) } },
                     headlineContent = { Text(b.label) },
+                    supportingContent = b.title?.let { { Text(it, maxLines = 2) } },
                     trailingContent = {
                         Text("${b.paragraphCount}", style = MaterialTheme.typography.labelMedium)
                     },

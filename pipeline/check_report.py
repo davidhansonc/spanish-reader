@@ -21,7 +21,7 @@ def main(argv=None):
 
     new = json.loads(args.new.read_text(encoding="utf-8"))
     if new.get("failed"):
-        print(f"{len(new['failed'])} text(s) failed to parse:")
+        print(f"{len(new['failed'])} book(s) failed to parse:")
         for f in new["failed"][:20]:
             print("  ", f)
 
@@ -39,8 +39,11 @@ def main(argv=None):
             flag, ok = "  <-- dropped too much", False
         print(f"{key:10} {a:>9} -> {b:>9}  ({change:+.1%}){flag}")
 
-    removed = sorted(set(old.get("work_keys", [])) - set(new.get("work_keys", [])))
-    added = sorted(set(new.get("work_keys", [])) - set(old.get("work_keys", [])))
+    def keys(report):
+        return {f"gutenberg:{w['pg_id']}" for w in report.get("works_list", [])}
+
+    removed = sorted(keys(old) - keys(new))
+    added = sorted(keys(new) - keys(old))
     print(f"works added: {len(added)}, removed: {len(removed)}")
     for key in removed[:50]:
         print("  removed:", key)

@@ -6,8 +6,8 @@ import java.io.File
 
 data class Author(
     val id: Long,
-    val key: String,           // e.g. "gutenberg:505" (Cervantes)
-    val name: String,          // "Cervantes Saavedra, Miguel de" → shown as written in the db
+    val key: String,           // Gutenberg agent id, e.g. "505" (Cervantes)
+    val name: String,          // display form, "Miguel de Cervantes Saavedra"
     val years: String?,        // "1547–1616"
     val workCount: Int,
 )
@@ -17,30 +17,37 @@ data class Work(
     val authorId: Long,
     val key: String,           // source:id, e.g. "gutenberg:2000" (Don Quijote)
     val title: String,
+    val subtitle: String?,
     val source: String,        // "gutenberg" (more sources later)
-    val form: String,          // "prose", "verse" or "drama"
     val chapterCount: Int,
     val firstChapterId: Long,
 ) {
     val displayTitle: String get() = title
-    /** Verse keeps every line break; prose flows. */
-    val isVerse: Boolean get() = form == "verse"
 }
 
 data class Chapter(
     val id: Long,
     val workId: Long,
-    val ref: String?,          // null when the whole work is one chapter
-    val label: String,         // heading as printed, e.g. "Capítulo primero"
+    val ref: String?,          // "1", "2", ... (position in the work)
+    val part: String?,         // e.g. "Segunda parte"
+    val label: String,         // e.g. "Capítulo II"
+    val title: String?,        // e.g. "Que trata de la condición..."
     val ord: Int,
     val paragraphCount: Int,
-)
+) {
+    /** "Segunda parte · Capítulo II": tells chapters of the same name apart. */
+    val fullLabel: String get() = listOfNotNull(part, label).joinToString(" · ")
+}
 
 data class Paragraph(
     val id: Long,
     val n: Int,                // 1, 2, ... within the chapter
+    val kind: Char,            // 'p' prose, 'v' verse (keeps line breaks), 'h' subheading
     val text: String,
-)
+) {
+    val isVerse: Boolean get() = kind == 'v'
+    val isHeading: Boolean get() = kind == 'h'
+}
 
 /** A chapter plus what the reader screen needs around it. */
 data class ChapterContext(
@@ -81,18 +88,19 @@ class Library private constructor(private val db: SQLiteDatabase) {
         query("$WORK_SELECT WHERE w.id = ?", arrayOf(id.toString()), ::readWork).firstOrNull()
 
     fun chapters(workId: Long): List<Chapter> = query(
-        """SELECT c.id, c.work_id, c.ref, c.label, c.ord,
+        """SELECT c.id, c.work_id, c.ref, c.part, c.label, c.title, c.ord,
                   (SELECT COUNT(*) FROM paragraphs p WHERE p.chapter_id = c.id)
            FROM chapters c WHERE c.work_id = ? ORDER BY c.ord""",
         arrayOf(workId.toString()),
-    ) { Chapter(it.getLong(0), it.getLong(1), it.getStringOrNull(2), it.getString(3), it.getInt(4), it.getInt(5)) }
+        ::readChapter,
+    )
 
     fun chapterContext(chapterId: Long): ChapterContext? {
         val chapter = query(
-            "SELECT id, work_id, ref, label, ord FROM chapters WHERE id = ?",
+            "SELECT id, work_id, ref, part, label, title, ord, 0 FROM chapters WHERE id = ?",
             arrayOf(chapterId.toString()),
-        ) { Chapter(it.getLong(0), it.getLong(1), it.getStringOrNull(2), it.getString(3), it.getInt(4), 0) }
-            .firstOrNull() ?: return null
+            ::readChapter,
+        ).firstOrNull() ?: return null
         val work = work(chapter.workId) ?: return null
         val author = author(work.authorId)
         fun sibling(ord: Int): Long? = query(
@@ -109,13 +117,13 @@ class Library private constructor(private val db: SQLiteDatabase) {
     }
 
     fun paragraphs(chapterId: Long): List<Paragraph> = query(
-        "SELECT id, n, text FROM paragraphs WHERE chapter_id = ? ORDER BY n",
+        "SELECT id, n, kind, text FROM paragraphs WHERE chapter_id = ? ORDER BY n",
         arrayOf(chapterId.toString()),
-    ) { Paragraph(it.getLong(0), it.getInt(1), it.getString(2)) }
+    ) { Paragraph(it.getLong(0), it.getInt(1), it.getString(2).firstOrNull() ?: 'p', it.getString(3)) }
 
     /** Find a chapter by its stable identity (work key + chapter ref). */
     fun findChapter(workKey: String, chapterRef: String?): Long? {
-        val sql = "SELECT c.id FROM chapters c JOIN works w ON w.id = c.work_id WHERE w.key = ? AND " +
+        val sql = "SELECT c.id FROM chapters c JOIN works w ON w.id = c.work_id WHERE $WORK_KEY = ? AND " +
             if (chapterRef == null) "c.ref IS NULL" else "c.ref = ?"
         val args = if (chapterRef == null) arrayOf(workKey) else arrayOf(workKey, chapterRef)
         return query(sql, args) { it.getLong(0) }.firstOrNull()
@@ -133,17 +141,26 @@ class Library private constructor(private val db: SQLiteDatabase) {
 
     private fun readWork(c: Cursor) = Work(
         id = c.getLong(0), authorId = c.getLong(1), key = c.getString(2),
-        title = c.getString(3), source = c.getString(4), form = c.getString(5),
-        chapterCount = c.getInt(6), firstChapterId = c.getLong(7),
+        title = c.getString(3), subtitle = c.getStringOrNull(4), source = SOURCE,
+        chapterCount = c.getInt(5), firstChapterId = c.getLong(6),
+    )
+
+    private fun readChapter(c: Cursor) = Chapter(
+        id = c.getLong(0), workId = c.getLong(1), ref = c.getStringOrNull(2), part = c.getStringOrNull(3),
+        label = c.getString(4), title = c.getStringOrNull(5), ord = c.getInt(6), paragraphCount = c.getInt(7),
     )
 
     companion object {
+        /** Only Project Gutenberg so far; works are keyed "gutenberg:<ebook number>". */
+        private const val SOURCE = "gutenberg"
+        private const val WORK_KEY = "('$SOURCE:' || w.pg_id)"
+
         private const val AUTHOR_SELECT = """
-            SELECT a.id, a.key, a.name, a.birth_year, a.death_year, COUNT(w.id)
+            SELECT a.id, a.pg_agent, a.name, a.birth, a.death, COUNT(w.id)
             FROM authors a JOIN works w ON w.author_id = a.id"""
 
         private const val WORK_SELECT = """
-            SELECT w.id, w.author_id, w.key, w.title, w.source, w.form,
+            SELECT w.id, w.author_id, $WORK_KEY, w.title, w.subtitle,
                    (SELECT COUNT(*) FROM chapters c WHERE c.work_id = w.id),
                    (SELECT c.id FROM chapters c WHERE c.work_id = w.id ORDER BY c.ord LIMIT 1)
             FROM works w"""

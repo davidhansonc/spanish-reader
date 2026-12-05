@@ -4,7 +4,7 @@ name: Build library
 
 on:
   push:
-    paths: [pipeline/corrections.json, pipeline/parse_text.py, pipeline/build_db.py, pipeline/overrides.yaml]
+    paths: [pipeline/corrections.json, pipeline/parse_html.py, pipeline/build_db.py, pipeline/overrides.yaml]
   schedule:
     - cron: "23 10 1 * *"     # monthly: the 1st at 10:23 UTC
   workflow_dispatch:
@@ -36,8 +36,8 @@ jobs:
 
       - name: Get the previous release's corpus versions and report
         run: |
-          mkdir -p corpora prev
-          gh release download "$TAG" --pattern VERSIONS --dir corpora || true
+          mkdir -p corpora/gutenberg prev
+          gh release download "$TAG" --pattern VERSIONS --dir corpora/gutenberg || true
           gh release download "$TAG" --pattern build_report.json --dir prev || true
 
       # Texts already downloaded are kept between runs, so each run only fetches new ones.
@@ -46,9 +46,6 @@ jobs:
           path: corpora/gutenberg
           key: gutenberg-${{ github.run_id }}
           restore-keys: gutenberg-
-
-      - name: Run pipeline tests
-        run: python -m unittest discover -s pipeline/tests
 
       - name: Fetch corpus
         id: fetch
@@ -64,6 +61,10 @@ jobs:
           else
             exit "$code"
           fi
+
+      - name: Check the reference books parse as expected
+        if: steps.fetch.outputs.changed == 'true'
+        run: cd pipeline && python test_books.py
 
       - name: Build database
         if: steps.fetch.outputs.changed == 'true'
@@ -88,6 +89,6 @@ jobs:
             gh release create "$TAG" --title "Library" --latest=false \
               --notes "Spanish text database used by the app. Updated automatically by the Build library workflow."
           fi
-          gh release upload "$TAG" dist/spanish.db.gz corpora/VERSIONS pipeline/build_report.json --clobber
+          gh release upload "$TAG" dist/spanish.db.gz corpora/gutenberg/VERSIONS pipeline/build_report.json --clobber
           # Manifest last, so the app never sees it pointing at a file still uploading.
           gh release upload "$TAG" dist/manifest.json --clobber

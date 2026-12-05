@@ -37,6 +37,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
@@ -74,7 +75,7 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
 
     val title = ctx?.let {
-        if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.label}" else it.work.displayTitle
+        if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.fullLabel}" else it.work.displayTitle
     } ?: ""
 
     ScreenScaffold(
@@ -95,7 +96,6 @@ fun ReaderScreen(
         val workKey = ctx.work.key
         val chapterRef = ctx.chapter.ref
         LaunchedEffect(chapterId) { prefs.saveLastRead(workKey, chapterRef, title) }
-        val verse = ctx.work.isVerse
 
         // Your corrections (CorrectionStore) laid over the library text, with the changed spans marked.
         val fixes = corrections.forChapter(workKey, chapterRef)
@@ -127,7 +127,7 @@ fun ReaderScreen(
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
-            ctx.chapter.label.takeIf { ctx.work.chapterCount > 1 },
+            ctx.chapter.fullLabel.takeIf { ctx.work.chapterCount > 1 },
         ).joinToString(", ")
         val view = LocalView.current
         val toolbar = remember(view, shown) {
@@ -147,7 +147,7 @@ fun ReaderScreen(
                             "That selection includes text you've already corrected. Delete that correction " +
                                 "(Settings → Text corrections) and make one fix covering both."
                         } else {
-                            "Select text within a single ${if (verse) "stanza" else "paragraph"}."
+                            "Select text within a single paragraph or stanza."
                         }
                     } else {
                         val i = hits.minBy { if (it >= first) it - first else first - it + paragraphs.size }
@@ -177,7 +177,11 @@ fun ReaderScreen(
                 // Tapping tinted (corrected) text opens that fix for editing.
                 val onFixTap: (String) -> Unit = { id -> editing = fixes.firstOrNull { it.id == id } }
                 itemsIndexed(shown, key = { _, s -> s.paragraph.id }) { _, s ->
-                    if (verse) Stanza(s, fontSize, onFixTap) else ProseBlock(s, fontSize, onFixTap)
+                    when {
+                        s.paragraph.isVerse -> Stanza(s, fontSize, onFixTap)
+                        s.paragraph.isHeading -> Subheading(s, fontSize)
+                        else -> ProseBlock(s, fontSize, onFixTap)
+                    }
                 }
                 item {
                     ChapterFooter(
@@ -308,6 +312,19 @@ private fun ProseBlock(s: Shown, fontSize: Float, onFixTap: (String) -> Unit) {
         textAlign = TextAlign.Start,
         style = LocalTextStyle.current.copy(textIndent = TextIndent(firstLine = 1.5.em)),
         modifier = Modifier.padding(bottom = (fontSize * 0.5f).dp),
+    )
+}
+
+/** A heading inside a chapter (a letter's opening, a scene title): centered, no indent. */
+@Composable
+private fun Subheading(s: Shown, fontSize: Float) {
+    Text(
+        s.paragraph.text,
+        fontFamily = ReaderFont,
+        fontSize = (fontSize * 0.95f).sp,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = (fontSize * 0.5f).dp, bottom = (fontSize * 0.75f).dp),
     )
 }
 

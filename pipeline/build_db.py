@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Build spanish.db (SQLite) from the Project Gutenberg Spanish texts fetched by fetch.py.
+Build spanish.db (SQLite) from the Project Gutenberg books fetch.py downloaded.
 
 Table of contents in the app: Author -> Work -> Chapter -> paragraphs.
-Every key the app saves is stable across rebuilds: work key "source:id" (e.g. gutenberg:2000),
-chapter ref (its position in the work, "1", "2", ...; NULL for a one-chapter work),
-and paragraph number n within the chapter.
+A chapter may carry a part ("Segunda parte ..."), so the app can group them.
 
 Usage:
-    python build_db.py                      # full build -> ../app/src/main/assets/spanish.db
+    python build_db.py                         # full build -> ../app/src/main/assets/spanish.db
     python build_db.py --out spanish.db
-    python build_db.py --only 2000 320      # just these ebook numbers (dev)
-    python build_db.py --fts                # also build a full-text search index
-    python build_db.py --corpus DIR         # read catalog.csv + pg*.txt from DIR (tests)
+    python build_db.py --only 2000 320 17340   # just these Gutenberg books (dev)
+    python build_db.py --fts                   # also build a full-text search index
+
+Saved positions in the app should be keyed by works.pg_id + chapters.ref +
+paragraphs.n: row ids change with every build. The app writes the work key as
+"gutenberg:<pg_id>".
 
 Text fixes in corrections.json (exported from the app's Text corrections screen,
 merged with corrections_tool.py) are applied to paragraph text as it is written.
@@ -20,7 +21,6 @@ merged with corrections_tool.py) are applied to paragraph text as it is written.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import re
 import sqlite3
@@ -30,160 +30,161 @@ import unicodedata
 from pathlib import Path
 
 import yaml
+from lxml import etree
 
 from corrections_tool import CorrectionIndex
-from parse_text import parse_file
+from parse_html import Meta, ParseError, parse_file, parse_rdf
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-DEFAULT_CORPUS = ROOT / "corpora" / "gutenberg"
-SOURCE = "gutenberg"
-SCHEMA_VERSION = 1      # bump when the app can no longer read the new layout (BuildConfig.SUPPORTED_SCHEMA)
+CACHE = ROOT / "corpora" / "gutenberg"
+SCHEMA_VERSION = "1"
+MIN_CHARS = 2000        # skip "books" shorter than this (fragments, single poems' front matter)
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
 CREATE TABLE meta       (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE authors    (id INTEGER PRIMARY KEY, key TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-                         birth_year INTEGER, death_year INTEGER, sort_key TEXT NOT NULL);
+CREATE TABLE authors    (id INTEGER PRIMARY KEY, pg_agent TEXT UNIQUE NOT NULL,
+                         name TEXT NOT NULL,           -- display: "Benito Pérez Galdós"
+                         name_inverted TEXT NOT NULL,  -- Gutenberg's: "Pérez Galdós, Benito"
+                         birth INTEGER, death INTEGER, sort_key TEXT NOT NULL);
 CREATE TABLE works      (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES authors(id),
-                         key TEXT UNIQUE NOT NULL, title TEXT NOT NULL, source TEXT NOT NULL,
-                         form TEXT NOT NULL, issued TEXT, sort_key TEXT NOT NULL);
+                         pg_id INTEGER UNIQUE NOT NULL, title TEXT NOT NULL, subtitle TEXT,
+                         other_authors TEXT, subjects TEXT, issued TEXT,
+                         heading_mode TEXT NOT NULL, chars INTEGER NOT NULL,
+                         sort_key TEXT NOT NULL);
 CREATE TABLE chapters   (id INTEGER PRIMARY KEY, work_id INTEGER NOT NULL REFERENCES works(id),
-                         ref TEXT, label TEXT NOT NULL, ord INTEGER NOT NULL);
+                         ref TEXT NOT NULL, part TEXT, label TEXT NOT NULL, title TEXT,
+                         ord INTEGER NOT NULL);
+-- kind: p = prose, v = verse (lines separated by "\\n"), h = subheading inside a chapter
 CREATE TABLE paragraphs (id INTEGER PRIMARY KEY, chapter_id INTEGER NOT NULL REFERENCES chapters(id),
-                         n INTEGER NOT NULL, text TEXT NOT NULL);
-CREATE INDEX works_author ON works(author_id, sort_key);
-CREATE INDEX chapters_work ON chapters(work_id, ord);
-CREATE INDEX paragraphs_chapter ON paragraphs(chapter_id, n);
+                         n INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL);
+CREATE INDEX works_author   ON works(author_id, sort_key);
+CREATE INDEX chapters_work  ON chapters(work_id, ord);
+CREATE INDEX paragraphs_ch  ON paragraphs(chapter_id, n);
 """
 
-ROLE = re.compile(r"\s*\[([^\]]+)\]\s*$")
-YEARS = re.compile(r",\s*(?:(\d{3,4})\??(?: BCE)?)?\s*-\s*(?:(\d{3,4})\??)?\s*$")
-
-
-def fold(s: str) -> str:
-    s = unicodedata.normalize("NFD", s or "")
-    return "".join(c for c in s if not unicodedata.combining(c)).lower()
+ANON = {"anonymous", "unknown", "anónimo", "anonimo", "various"}
 
 
 def sort_key(s: str) -> str:
-    return re.sub(r"^(el |la |los |las |un |una |lo )", "", fold(s).strip(" ¡¿\"'«"))
+    s = unicodedata.normalize("NFD", s or "")
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return re.sub(r"^(el|la|los|las|lo|un|una|the)\s+", "", s.lower().strip(" ¡¿\"«'")).strip()
 
 
-def slug(s: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", fold(s)).strip("-") or "anonimo"
-
-
-def parse_author(field: str) -> dict:
-    """First creator from the catalog's Authors field.
-
-    "Cervantes Saavedra, Miguel de, 1547-1616; Ormsby, John, 1829-1895 [Translator]"
-    -> name "Miguel de Cervantes Saavedra", sort "Cervantes Saavedra, Miguel de", 1547, 1616.
-    Authors win over editors, translators, illustrators.
-    """
-    people = [p.strip() for p in (field or "").split(";") if p.strip()]
-    people.sort(key=lambda p: 0 if not ROLE.search(p) else 1 if "Editor" in p else 2)
-    raw = ROLE.sub("", people[0]) if people else ""
-    m = YEARS.search(raw)
-    birth = death = None
-    if m:
-        birth = int(m.group(1)) if m.group(1) else None
-        death = int(m.group(2)) if m.group(2) else None
-        raw = raw[: m.start()]
-    raw = raw.strip(" ,")
-    if not raw or raw.lower() in ("anonymous", "various", "unknown"):
-        raw = {"various": "Varios"}.get(raw.lower(), "Anónimo")
-    parts = [p.strip() for p in raw.split(",", 1)]
-    display = f"{parts[1]} {parts[0]}" if len(parts) == 2 and parts[1] else raw
-    display = re.sub(r"\s*\([^)]*\)", "", display).strip()    # "(Benito Pérez)" expansions
-    return {"name": display, "sort": raw, "birth": birth, "death": death}
-
-
-def clean_title(t: str) -> str:
-    """The catalog puts a subtitle on its own line: "Title\nSubtitle" -> "Title: Subtitle"."""
-    lines = [" ".join(l.split()) for l in (t or "").splitlines()]
-    return ": ".join(l for l in lines if l).rstrip(" .")
+def display_name(inverted: str) -> str:
+    """'Pérez Galdós, Benito' -> 'Benito Pérez Galdós'; 'Cervantes Saavedra, Miguel de' ->
+    'Miguel de Cervantes Saavedra'. Parenthesised full names are dropped."""
+    n = re.sub(r"\s*\(.*?\)", "", inverted).strip()
+    if n.lower() in ANON:
+        return "Anónimo"
+    if n.count(",") == 1:
+        last, first = (x.strip() for x in n.split(","))
+        return f"{first} {last}"
+    return n
 
 
 def load_overrides() -> dict:
     p = HERE / "overrides.yaml"
     data = (yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None) or {}
-    data["authors"] = data.get("authors") or {}
-    data["works"] = {str(k): v for k, v in (data.get("works") or {}).items()}
-    data["exclude_works"] = {str(x) for x in data.get("exclude_works") or []}
+    data["authors"] = {str(k): v for k, v in (data.get("authors") or {}).items()}
+    data["works"] = {int(k): v for k, v in (data.get("works") or {}).items()}
+    data["exclude_authors"] = {str(x) for x in data.get("exclude_authors") or []}
+    data["exclude_works"] = {int(x) for x in data.get("exclude_works") or []}
     return data
 
 
-def build(out: Path, corpus: Path, only: set[str] | None, fts: bool) -> dict:
+def books(only: set[int] | None):
+    for d in sorted((p for p in CACHE.iterdir() if p.is_dir() and p.name.isdigit()),
+                    key=lambda p: int(p.name)):
+        n = int(d.name)
+        if only and n not in only:
+            continue
+        rdf = d / f"pg{n}.rdf"
+        htmls = sorted(d.glob(f"pg{n}*.htm*"))
+        if rdf.exists() and htmls:
+            yield n, rdf, htmls[0]
+
+
+def build(out: Path, only: set[int] | None, fts: bool) -> dict:
     ov = load_overrides()
     fixes = CorrectionIndex.load(HERE / "corrections.json")
     t0 = time.time()
-
-    catalog = corpus / "catalog.csv"
-    if not catalog.exists():
-        sys.exit(f"missing {catalog}: run fetch.py first")
-    rows = list(csv.DictReader(catalog.open(encoding="utf-8")))
-
+    if not CACHE.is_dir():
+        sys.exit(f"missing {CACHE} (run fetch.py)")
     if out.exists():
         out.unlink()
     out.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(out)
     db.executescript(SCHEMA)
 
-    stats = {"authors": 0, "works": 0, "chapters": 0, "paragraphs": 0, "failed": [], "work_keys": []}
+    stats = {"authors": 0, "works": 0, "chapters": 0, "paragraphs": 0,
+             "skipped": [], "failed": [], "works_list": []}
     author_ids: dict[str, int] = {}
 
-    for row in rows:
-        n = row["Text#"]
-        if (only and n not in only) or n in ov["exclude_works"]:
+    for n, rdf, html_path in books(only):
+        if n in ov["exclude_works"]:
             continue
-        path = corpus / f"pg{n}.txt"
-        if not path.exists():
-            stats["failed"].append(f"pg{n}: not downloaded")
+        try:
+            meta: Meta = parse_rdf(rdf)
+        except (ParseError, etree.XMLSyntaxError, OSError) as e:
+            stats["failed"].append(f"{n}: rdf: {e}")
+            continue
+        if meta.languages != ["es"]:
+            stats["skipped"].append(f"{n}: language {meta.languages}")
             continue
         w_ov = ov["works"].get(n, {})
-        title = w_ov.get("title") or clean_title(row.get("Title", "")) or f"Gutenberg {n}"
+        title = w_ov.get("title", meta.title)
         try:
-            parsed = parse_file(path, title)
-        except (OSError, ValueError) as e:
-            stats["failed"].append(f"pg{n}: {e}")
+            book = parse_file(html_path, title)
+        except (ParseError, etree.ParserError, OSError) as e:
+            stats["failed"].append(f"{n}: {e}")
             continue
-        if not parsed.chapters:
-            stats["failed"].append(f"pg{n}: no text")
+        if book.chars < MIN_CHARS:
+            stats["skipped"].append(f"{n}: only {book.chars} chars")
             continue
 
-        a = parse_author(row.get("Authors", ""))
-        a_key = slug(a["sort"])
-        a.update(ov["authors"].get(a_key, {}))
-        if a_key not in author_ids:
+        creators = [a for a in meta.authors if a.role == "creator"] or meta.authors
+        main = creators[0] if creators else None
+        key = main.pg_agent if main else "anon"
+        if key in ov["exclude_authors"]:
+            continue
+        if key not in author_ids:
+            inv = main.name if main else "Anónimo"
+            a_ov = ov["authors"].get(key, {})
+            name = a_ov.get("name", display_name(inv))
             cur = db.execute(
-                "INSERT INTO authors(key, name, birth_year, death_year, sort_key) VALUES (?,?,?,?,?)",
-                (a_key, a["name"], a["birth"], a["death"], sort_key(a["sort"])))
-            author_ids[a_key] = cur.lastrowid
+                "INSERT INTO authors(pg_agent, name, name_inverted, birth, death, sort_key)"
+                " VALUES (?,?,?,?,?,?)",
+                (key, name, inv, main.birth if main else None, main.death if main else None,
+                 sort_key(a_ov.get("sort", inv))))
+            author_ids[key] = cur.lastrowid
             stats["authors"] += 1
 
-        subjects = (row.get("Subjects") or "").lower()
-        form = w_ov.get("form") or ("drama" if "drama" in subjects or "teatro" in subjects else parsed.form)
-        key = f"{SOURCE}:{n}"
+        others = [f"{display_name(a.name)} ({a.role})" if a.role != "creator" else display_name(a.name)
+                  for a in meta.authors if a is not main]
         cur = db.execute(
-            "INSERT INTO works(author_id, key, title, source, form, issued, sort_key) VALUES (?,?,?,?,?,?,?)",
-            (author_ids[a_key], key, title, SOURCE, form, row.get("Issued"), sort_key(title)))
+            "INSERT INTO works(author_id, pg_id, title, subtitle, other_authors, subjects, issued,"
+            " heading_mode, chars, sort_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (author_ids[key], n, title, w_ov.get("subtitle", meta.subtitle),
+             "; ".join(others) or None, "; ".join(meta.subjects) or None, meta.issued,
+             book.heading_mode, book.chars, sort_key(title)))
         work_id = cur.lastrowid
         stats["works"] += 1
-        stats["work_keys"].append(key)
+        stats["works_list"].append({"pg_id": n, "title": title, "chapters": len(book.chapters),
+                                    "mode": book.heading_mode, "chars": book.chars})
 
-        single = len(parsed.chapters) == 1
-        rows_out = []
-        for ord_, ch in enumerate(parsed.chapters):
-            ref = None if single else str(ord_ + 1)
-            cur = db.execute("INSERT INTO chapters(work_id, ref, label, ord) VALUES (?,?,?,?)",
-                             (work_id, ref, title if single else ch.label, ord_))
-            ch_id = cur.lastrowid
-            for k, text in enumerate(ch.paragraphs, start=1):
-                rows_out.append((ch_id, k, fixes.apply(key, ref, k, text)))
-        db.executemany("INSERT INTO paragraphs(chapter_id, n, text) VALUES (?,?,?)", rows_out)
-        stats["chapters"] += len(parsed.chapters)
-        stats["paragraphs"] += len(rows_out)
+        rows = []
+        for k, ch in enumerate(book.chapters):
+            cur = db.execute(
+                "INSERT INTO chapters(work_id, ref, part, label, title, ord) VALUES (?,?,?,?,?,?)",
+                (work_id, str(k + 1), ch.part, ch.label, ch.title, k))
+            rows += [(cur.lastrowid, i + 1, p.kind, fixes.apply(f"gutenberg:{n}", str(k + 1), i + 1, p.text))
+                     for i, p in enumerate(ch.paras)]
+        db.executemany("INSERT INTO paragraphs(chapter_id, n, kind, text) VALUES (?,?,?,?)", rows)
+        stats["chapters"] += len(book.chapters)
+        stats["paragraphs"] += len(rows)
 
     if fts:
         db.executescript("""
@@ -192,18 +193,18 @@ def build(out: Path, corpus: Path, only: set[str] | None, fts: bool) -> dict:
             INSERT INTO paragraphs_fts(paragraphs_fts) VALUES ('rebuild');
         """)
 
-    versions_file = corpus.parent / "VERSIONS"
-    meta = {
+    versions_file = CACHE / "VERSIONS"
+    meta_rows = {
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "schema_version": str(SCHEMA_VERSION),
+        "schema_version": SCHEMA_VERSION,
         "corpus_versions": versions_file.read_text().strip() if versions_file.exists() else "",
     }
-    db.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
+    db.executemany("INSERT INTO meta VALUES (?,?)", meta_rows.items())
     db.commit()
     db.execute("VACUUM")
     db.close()
 
-    stats["corrections"] = fixes.report(built_works=set(stats["work_keys"]))
+    stats["corrections"] = fixes.report(built_works={f"gutenberg:{w['pg_id']}" for w in stats["works_list"]})
     stats["seconds"] = round(time.time() - t0, 1)
     stats["size_mb"] = round(out.stat().st_size / 1e6, 1)
     return stats
@@ -212,21 +213,20 @@ def build(out: Path, corpus: Path, only: set[str] | None, fts: bool) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "app" / "src" / "main" / "assets" / "spanish.db")
-    ap.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
-    ap.add_argument("--only", nargs="*", help="Gutenberg ebook numbers to include (e.g. 2000)")
+    ap.add_argument("--only", nargs="*", type=int, help="Gutenberg ebook numbers to include")
     ap.add_argument("--fts", action="store_true", help="build FTS5 search index")
     ap.add_argument("--report", type=Path, default=HERE / "build_report.json")
     args = ap.parse_args(argv)
 
-    stats = build(args.out, args.corpus, set(args.only) if args.only else None, args.fts)
+    stats = build(args.out, set(args.only) if args.only else None, args.fts)
     args.report.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
-    failed = stats.pop("failed")
-    stats.pop("work_keys")
+    failed, skipped = stats.pop("failed"), stats.pop("skipped")
+    stats.pop("works_list")
     fx = stats.pop("corrections")
     print(json.dumps(stats))
     print(f"corrections: {fx['applied']} applied, {len(fx['built_in'])} already upstream, "
           f"{len(fx['stale'])} stale", file=sys.stderr)
-    print(f"{len(failed)} text(s) failed; see {args.report.name}", file=sys.stderr)
+    print(f"{len(failed)} book(s) failed, {len(skipped)} skipped; see {args.report.name}", file=sys.stderr)
 
 
 if __name__ == "__main__":
