@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Open book launcher icon (108x108 adaptive-icon viewport). Placeholder until real art. -->
+<!-- Don Quijote's lance and barber's-basin helmet (108x108 adaptive-icon viewport, art kept inside the 66dp safe zone). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M30,38 Q42,34 53,40 L53,74 Q42,68 30,72 Z" android:fillColor="#FFF7F0DC"/>
-    <path android:pathData="M78,38 Q66,34 55,40 L55,74 Q66,68 78,72 Z" android:fillColor="#FFF7F0DC"/>
-    <path android:pathData="M35,46 Q42,44 49,47 M35,52 Q42,50 49,53 M35,58 Q42,56 49,59 M59,47 Q66,44 73,46 M59,53 Q66,50 73,52 M59,59 Q66,56 73,58"
-        android:strokeColor="#FF8E2C1F" android:strokeWidth="1.4" android:strokeLineCap="round"/>
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+        <!-- lance -->
+        <path android:pathData="M29,81 L74,36" android:strokeColor="#FFE9D9B8" android:strokeWidth="3.6" android:strokeLineCap="round"/>
+        <path android:pathData="M72,38 Q80.6,35.6 83,27 Q74.4,29.4 72,38 Z" android:fillColor="#FFF4F1EA"/>
+        <!-- basin crown -->
+        <path android:pathData="M36,63 C36,49 44,43 54,43 C64,43 72,49 72,63 Z" android:fillColor="#FFD9A23A"/>
+        <path android:pathData="M44,52 C46,48 50,46 54,46" android:strokeColor="#FFF6DE9A" android:strokeWidth="2.4" android:strokeLineCap="round"/>
+        <!-- basin rim with the notch for the chin -->
+        <path android:pathData="M29,65 A25,6 0 0,1 79,65 A25,6 0 0,1 58.5,70.9 A4.5,4.5 0 0,0 49.5,70.9 A25,6 0 0,1 29,65 Z" android:fillColor="#FFF2C85E"/>
+    </group>
 </vector>
