@@ -298,7 +298,9 @@ def chapter_level(groups: list[Group]) -> int:
     if not counts:
         raise ParseError("no headings with text under them")
     top = max(counts.values())
-    return min(l for l, c in counts.items() if c * 2 >= top)
+    # The shallowest level about as common as the most common one: Marianela has "-I-" (h2)
+    # and "Perdido" (h3) on every chapter; Don Quijote has 2 h1 parts over 126+ h3 chapters.
+    return min(l for l, c in counts.items() if c * 5 >= top * 4)
 
 
 BACK_RE = re.compile(r"^(obras del (mismo )?autor|otras obras|traducciones de|cat[aá]logo|"

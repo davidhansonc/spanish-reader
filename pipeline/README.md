@@ -8,6 +8,7 @@ python fetch.py                      # catalog + every Spanish-only text (slow: 
 python fetch.py --ids 2000 320 17340 # or just a few books
 python build_db.py --out spanish.db --fts
 python test_books.py                 # structure checks on Quijote, Lazarillo, Marianela
+python -m unittest discover -s tests   # offline checks on small HTML fixtures (CI runs these)
 ```
 
 - **fetch.py** reads `pg_catalog.csv`, keeps `Type=Text` and `Language=es`, and saves
