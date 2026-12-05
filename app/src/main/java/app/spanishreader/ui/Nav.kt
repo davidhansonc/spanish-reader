@@ -61,7 +61,6 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 library = library,
                 prefs = vm.prefs,
                 ai = vm.ai,
-                corrections = vm.corrections,
                 chapterId = entry.arguments!!.getLong("chapterId"),
                 onBack = { nav.popBackStack() },
                 onOpenSettings = { nav.navigate("settings") },
@@ -76,13 +75,9 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
         composable("settings") {
             SettingsScreen(
                 ai = vm.ai,
-                correctionCount = vm.corrections.all.size,
-                onCorrections = { nav.navigate("corrections") },
+                backup = vm.keysBackup,
                 onBack = { nav.popBackStack() },
             )
-        }
-        composable("corrections") {
-            CorrectionsScreen(library = library, store = vm.corrections, onBack = { nav.popBackStack() })
         }
         composable("about") {
             AboutScreen(library = library, vm = vm, onBack = { nav.popBackStack() })

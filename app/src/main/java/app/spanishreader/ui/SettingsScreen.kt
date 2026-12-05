@@ -1,5 +1,7 @@
 package app.spanishreader.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,24 +39,30 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.spanishreader.data.AiClient
 import app.spanishreader.data.AiSettings
+import app.spanishreader.data.KeysBackup
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
     ai: AiSettings,
-    correctionCount: Int,
-    onCorrections: () -> Unit,
+    backup: KeysBackup,
     onBack: () -> Unit,
 ) {
-    var key by remember { mutableStateOf(ai.apiKey) }
+    var apiKeyText by remember { mutableStateOf(ai.apiKey) }
     var showKey by remember { mutableStateOf(false) }
     var model by remember { mutableStateOf(ai.model) }
     var status by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    var restored by remember { mutableIntStateOf(0) }    // bumps to reload the token field after a restore
+
     fun save() {
-        ai.apiKey = key
+        val changed = ai.apiKey != apiKeyText || ai.model != model
+        ai.apiKey = apiKeyText
         ai.model = model
+        if (changed) backup.updateLater()       // keep the backup file in step
     }
     // Also save when leaving by the system back gesture.
     DisposableEffect(Unit) { onDispose { save() } }
@@ -73,8 +84,8 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(
-                value = key,
-                onValueChange = { key = it.trim(); status = null },
+                value = apiKeyText,
+                onValueChange = { apiKeyText = it.trim(); status = null },
                 label = { Text("Anthropic API key") },
                 placeholder = { Text("sk-ant-…") },
                 singleLine = true,
@@ -86,7 +97,8 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                "The key is stored only on this device, in the app's private storage, and is not included in backups.",
+                "The key is stored only on this device, in the app's private storage, and is not included in Android's " +
+                    "backups. To keep it through an uninstall, use the backup file below.",
                 style = MaterialTheme.typography.bodySmall,
             )
 
@@ -107,13 +119,13 @@ fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { save(); status = "Saved." }) { Text("Save") }
                 OutlinedButton(
-                    enabled = key.isNotBlank(),
+                    enabled = apiKeyText.isNotBlank(),
                     onClick = {
                         save()
                         status = "Testing…"
                         scope.launch {
                             status = try {
-                                AiClient(key, model).test()
+                                AiClient(apiKeyText, model).test()
                                 "Key works with $model."
                             } catch (e: Exception) {
                                 e.message ?: e.toString()
@@ -121,8 +133,8 @@ fun SettingsScreen(
                         }
                     },
                 ) { Text("Test key") }
-                if (key.isNotBlank()) {
-                    TextButton(onClick = { key = ""; ai.apiKey = ""; status = "Key removed." }) { Text("Remove") }
+                if (apiKeyText.isNotBlank()) {
+                    TextButton(onClick = { apiKeyText = ""; save(); status = "Key removed." }) { Text("Remove") }
                 }
             }
             status?.let { Text(it) }
@@ -136,18 +148,14 @@ fun SettingsScreen(
 
             HorizontalDivider()
             Text("Library downloads", style = MaterialTheme.typography.titleMedium)
-            GitHubTokenField(ai)
+            key(restored) { GitHubTokenField(ai, onChange = backup::updateLater) }
 
             HorizontalDivider()
-            Text("Text corrections", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Select wrong text in the reader and choose Fix. Your fixes show on top of the library text. " +
-                    "Export them to add to the project's corrections file.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedButton(onClick = onCorrections) {
-                Text(if (correctionCount == 0) "View corrections" else "View corrections ($correctionCount)")
-            }
+            Text("Backup file", style = MaterialTheme.typography.titleMedium)
+            KeysBackupControls(backup, onRestored = {
+                apiKeyText = ai.apiKey; model = ai.model; restored++
+            })
+
         }
     }
 }
@@ -157,13 +165,13 @@ fun SettingsScreen(
  * A fine-grained token limited to that one repository with read-only Contents access is enough.
  */
 @Composable
-fun GitHubTokenField(ai: AiSettings) {
+fun GitHubTokenField(ai: AiSettings, onChange: () -> Unit = {}) {
     var token by remember { mutableStateOf(ai.githubToken) }
     var show by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(
             value = token,
-            onValueChange = { token = it.trim(); ai.githubToken = token },
+            onValueChange = { token = it.trim(); ai.githubToken = token; onChange() },
             label = { Text("GitHub token (private repository)") },
             placeholder = { Text("github_pat_…") },
             singleLine = true,
@@ -178,5 +186,79 @@ fun GitHubTokenField(ai: AiSettings) {
                 "Stored only on this device and not included in backups.",
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/**
+ * Save the API key, model and GitHub token to a file on the phone (kept up to date from then on),
+ * or restore them from one after a reinstall. Restore also reads the Greek reader's backup file.
+ */
+@Composable
+fun KeysBackupControls(backup: KeysBackup, onRestored: () -> Unit, compact: Boolean = false) {
+    val scope = rememberCoroutineScope()
+    var backupName by remember { mutableStateOf<String?>(null) }
+    var backupStatus by remember { mutableStateOf<Pair<String, Boolean>?>(null) }   // message, is error
+    LaunchedEffect(Unit) { backupName = withContext(Dispatchers.IO) { backup.fileName() } }
+
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
+        if (u == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backup.saveTo(u)
+                .onSuccess { name -> backupName = name; backupStatus = "Saved to $name. It will be kept up to date." to false }
+                .onFailure { backupStatus = (it.message ?: "Couldn't write the file.") to true }
+        }
+    }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        if (u == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backup.restoreFrom(u)
+                .onSuccess { msg ->
+                    onRestored()
+                    backup.updateLater()
+                    backupName = withContext(Dispatchers.IO) { backup.fileName() }
+                    backupStatus = msg to false
+                }
+                .onFailure { backupStatus = (it.message ?: "Couldn't read the file.") to true }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!compact) {
+            Text(
+                "The API key and GitHub token are erased if the app is uninstalled. Save them to a file on the phone " +
+                    "(e.g. Documents) and restore from it after reinstalling. Installing a new APK over the old one " +
+                    "keeps them anyway. Restore also reads the Greek reader's backup file.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                backupName?.let { "Kept up to date in: $it" } ?: "No backup file yet.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!compact) {
+                Button(onClick = { backupStatus = null; saveFile.launch(KeysBackup.SUGGESTED_NAME) }) {
+                    Text("Save backup file…")
+                }
+            }
+            OutlinedButton(onClick = { backupStatus = null; openFile.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                Text(if (compact) "Restore keys from backup file…" else "Restore…")
+            }
+        }
+        if (!compact && backupName != null) {
+            TextButton(onClick = {
+                backup.forget(); backupName = null
+                backupStatus = "The file is kept, but no longer updated." to false
+            }) { Text("Stop updating the file") }
+        }
+        backupStatus?.let { (msg, bad) ->
+            Text(msg, color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        }
+        if (!compact) {
+            Text(
+                "The file holds the key and token in plain text: keep it on the phone, not in a shared or synced folder.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }

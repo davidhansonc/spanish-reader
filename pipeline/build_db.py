@@ -14,9 +14,6 @@ Usage:
 Saved positions in the app should be keyed by works.pg_id + chapters.ref +
 paragraphs.n: row ids change with every build. The app writes the work key as
 "gutenberg:<pg_id>".
-
-Text fixes in corrections.json (exported from the app's Text corrections screen,
-merged with corrections_tool.py) are applied to paragraph text as it is written.
 """
 from __future__ import annotations
 
@@ -32,7 +29,6 @@ from pathlib import Path
 import yaml
 from lxml import etree
 
-from corrections_tool import CorrectionIndex
 from parse_html import Meta, ParseError, parse_file, parse_rdf
 
 HERE = Path(__file__).resolve().parent
@@ -152,7 +148,6 @@ def books(only: set[int] | None):
 
 def build(out: Path, only: set[int] | None, fts: bool) -> dict:
     ov = load_overrides()
-    fixes = CorrectionIndex.load(HERE / "corrections.json")
     t0 = time.time()
     if not CACHE.is_dir():
         sys.exit(f"missing {CACHE} (run fetch.py)")
@@ -230,7 +225,7 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
             cur = db.execute(
                 "INSERT INTO chapters(work_id, ref, part, label, title, ord) VALUES (?,?,?,?,?,?)",
                 (work_id, str(k + 1), ch.part, ch.label, ch.title, k))
-            rows += [(cur.lastrowid, i + 1, p.kind, fixes.apply(f"gutenberg:{n}", str(k + 1), i + 1, p.text))
+            rows += [(cur.lastrowid, i + 1, p.kind, p.text)
                      for i, p in enumerate(ch.paras)]
         db.executemany("INSERT INTO paragraphs(chapter_id, n, kind, text) VALUES (?,?,?,?)", rows)
         stats["chapters"] += len(book.chapters)
@@ -254,7 +249,6 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
     db.execute("VACUUM")
     db.close()
 
-    stats["corrections"] = fixes.report(built_works={f"gutenberg:{w['pg_id']}" for w in stats["works_list"]})
     stats["seconds"] = round(time.time() - t0, 1)
     stats["size_mb"] = round(out.stat().st_size / 1e6, 1)
     return stats
@@ -274,10 +268,7 @@ def main(argv=None):
     print(f"{len(stats.pop('not_original'))} translation(s) left out; see {args.report.name}",
           file=sys.stderr)
     stats.pop("works_list")
-    fx = stats.pop("corrections")
     print(json.dumps(stats))
-    print(f"corrections: {fx['applied']} applied, {len(fx['built_in'])} already upstream, "
-          f"{len(fx['stale'])} stale", file=sys.stderr)
     print(f"{len(failed)} book(s) failed, {len(skipped)} skipped; see {args.report.name}", file=sys.stderr)
 
 

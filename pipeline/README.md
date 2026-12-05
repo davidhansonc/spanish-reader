@@ -36,8 +36,6 @@ Save reading positions as `pg_id + chapter ref + paragraph n`; row ids change pe
 
 ## Also here
 
-- **corrections_tool.py** merges text fixes exported from the app into `corrections.json`;
-  build_db.py applies them, keyed by `gutenberg:<pg_id>` + chapter ref + paragraph n.
 - **check_report.py** stops CI publishing a library that shrank (compares build reports).
 - **make_manifest.py** writes the `manifest.json` the app checks for updates.
 

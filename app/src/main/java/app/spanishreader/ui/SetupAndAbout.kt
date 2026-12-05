@@ -15,6 +15,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -41,7 +46,10 @@ fun SetupScreen(vm: LibraryViewModel, error: String?) {
         )
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         UpdateControls(vm, firstInstall = true)
-        GitHubTokenField(vm.ai)
+        // A key on the field resets it after a restore fills in the token.
+        var restored by remember { mutableIntStateOf(0) }
+        key(restored) { GitHubTokenField(vm.ai, onChange = vm.keysBackup::updateLater) }
+        KeysBackupControls(vm.keysBackup, onRestored = { restored++ }, compact = true)
     }
 }
 
