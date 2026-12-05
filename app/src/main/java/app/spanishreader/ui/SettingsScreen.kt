@@ -135,6 +135,10 @@ fun SettingsScreen(
             )
 
             HorizontalDivider()
+            Text("Library downloads", style = MaterialTheme.typography.titleMedium)
+            GitHubTokenField(ai)
+
+            HorizontalDivider()
             Text("Text corrections", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Select wrong text in the reader and choose Fix. Your fixes show on top of the library text. " +
@@ -145,5 +149,34 @@ fun SettingsScreen(
                 Text(if (correctionCount == 0) "View corrections" else "View corrections ($correctionCount)")
             }
         }
+    }
+}
+
+/**
+ * Token for downloading the library from a private GitHub repository. Saved as you type.
+ * A fine-grained token limited to that one repository with read-only Contents access is enough.
+ */
+@Composable
+fun GitHubTokenField(ai: AiSettings) {
+    var token by remember { mutableStateOf(ai.githubToken) }
+    var show by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it.trim(); ai.githubToken = token },
+            label = { Text("GitHub token (private repository)") },
+            placeholder = { Text("github_pat_…") },
+            singleLine = true,
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            trailingIcon = { TextButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "Needed only while the repository is private. On GitHub: Settings → Developer settings → " +
+                "Fine-grained tokens, limit it to the spanish-reader repository with read-only Contents access. " +
+                "Stored only on this device and not included in backups.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

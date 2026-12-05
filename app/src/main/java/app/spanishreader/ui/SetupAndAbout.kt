@@ -41,6 +41,7 @@ fun SetupScreen(vm: LibraryViewModel, error: String?) {
         )
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         UpdateControls(vm, firstInstall = true)
+        GitHubTokenField(vm.ai)
     }
 }
 

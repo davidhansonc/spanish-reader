@@ -82,5 +82,7 @@ Anthropic Messages API with your own API key (Settings), using the model you pic
 ## Library downloads
 
 The app reads `libraryManifestUrl` from `gradle.properties` (CI passes this repository's
-own release URL). The repository must be public for the app to download the release
-without a token.
+own release URL). While the repository is private, enter a GitHub token in the app
+(on the first-run screen or in Settings → Library downloads): a fine-grained token
+limited to this repository with read-only Contents access. The app then fetches the
+release files through the GitHub API. A public repository needs no token.

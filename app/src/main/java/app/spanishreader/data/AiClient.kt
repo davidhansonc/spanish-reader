@@ -23,7 +23,7 @@ data class AiRequest(
     val source: String,    // e.g. "Cervantes, Don Quijote, Capítulo I"
 )
 
-/** API key and model choice. Stored in app-private prefs that are excluded from backups. */
+/** API key, model choice and GitHub token. Stored in app-private prefs that are excluded from backups. */
 class AiSettings(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -36,6 +36,11 @@ class AiSettings(context: Context) {
         set(v) = prefs.edit().putString("model", v.trim()).apply()
 
     val hasKey: Boolean get() = apiKey.isNotBlank()
+
+    /** GitHub token (read-only, Contents) for downloading the library from a private repository. */
+    var githubToken: String
+        get() = prefs.getString("github_token", "") ?: ""
+        set(v) = prefs.edit().putString("github_token", v.trim()).apply()
 
     companion object {
         const val PREFS = "ai"   // keep in sync with res/xml backup rules
