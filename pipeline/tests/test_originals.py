@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from build_db import not_original  # noqa: E402
+from build_db import is_learner_book, not_original  # noqa: E402
 from parse_html import Agent, Meta  # noqa: E402
 
 
@@ -30,8 +30,13 @@ class OriginalsTest(unittest.TestCase):
                   "Epic poetry, Italian", "English drama -- 16th century"):
             self.assertIsNotNone(not_original(meta([s])), s)
 
-    def test_readers_left_out(self):
-        self.assertIn("reader", not_original(meta(["Spanish language -- Readers"])))
+    def test_learner_books(self):
+        self.assertTrue(is_learner_book(meta(["Spanish language -- Readers"])))
+        self.assertTrue(is_learner_book(meta(["Spanish language -- Textbooks for foreign speakers -- English"])))
+        m = meta(["Spanish drama"])
+        m.title = "Más vale maña que fuerza: Proverbio en un acto, with notes, exercises and vocabulary"
+        self.assertTrue(is_learner_book(m))
+        self.assertFalse(is_learner_book(meta(["Spanish fiction -- 19th century"])))
 
 
 if __name__ == "__main__":

@@ -298,9 +298,25 @@ def chapter_level(groups: list[Group]) -> int:
     if not counts:
         raise ParseError("no headings with text under them")
     top = max(counts.values())
-    # The shallowest level about as common as the most common one: Marianela has "-I-" (h2)
-    # and "Perdido" (h3) on every chapter; Don Quijote has 2 h1 parts over 126+ h3 chapters.
-    return min(l for l, c in counts.items() if c * 5 >= top * 4)
+    # The shallowest level at least half as common as the most common one: Marianela has
+    # "-I-" (h2) and "Perdido" (h3) on every chapter; Don Quijote has 2 h1 parts over 126+
+    # h3 chapters; a reader has h3 lessons with more h4 sections inside them.
+    return min(l for l, c in counts.items() if c * 2 >= top)
+
+
+TOC_LABEL = re.compile(r"^(contents|table of contents|[ií]ndice( general)?|tabla de materias)\.?$", re.I)
+
+
+def tidy_parts(chapters: list[Chapter]) -> None:
+    """Keep parts only when they group chapters: at least two parts with two chapters or more
+    each. Otherwise the "parts" were title-page lines (a reader's "ALFRED REMY, A.M.")."""
+    for c in chapters:
+        if c.part and c.part.strip().lower() == c.label.strip().lower():
+            c.part = None
+    sizes = Counter(c.part for c in chapters if c.part)
+    if sum(1 for n in sizes.values() if n >= 2) < 2:
+        for c in chapters:
+            c.part = None
 
 
 BACK_RE = re.compile(r"^(obras del (mismo )?autor|otras obras|traducciones de|cat[aá]logo|"
@@ -376,7 +392,9 @@ def parse_html_bytes(data: bytes, work_title: str | None = None) -> Book:
         for b in g.body:
             chapters[-1].paras.append(Para(VERSE if b.verse else PROSE, b.text))
 
-    chapters = [c for c in chapters if any(p.kind != SUBHEAD for p in c.paras)]
+    chapters = [c for c in chapters if any(p.kind != SUBHEAD for p in c.paras)
+                and not TOC_LABEL.match(c.label)]
+    tidy_parts(chapters)
     # A title page that survived as a chapter: "El ingenioso hidalgo..." / "por Miguel de Cervantes".
     # Also a short run of text before the first chapter heading (title page, imprint).
     size = lambda c: sum(len(p.text) for p in c.paras)
