@@ -94,6 +94,10 @@ class Library private constructor(private val db: SQLiteDatabase) {
     fun learnerWorks(): List<Work> =
         query("$WORK_SELECT WHERE w.collection = 'learners' ORDER BY w.sort_key", map = ::readWork)
 
+    /** Every work, both collections, by title: for searching titles from the home screen. */
+    fun allWorks(): List<Work> =
+        query("$WORK_SELECT ORDER BY w.sort_key", map = ::readWork)
+
     fun work(id: Long): Work? =
         query("$WORK_SELECT WHERE w.id = ?", arrayOf(id.toString()), ::readWork).firstOrNull()
 

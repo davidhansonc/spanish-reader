@@ -22,6 +22,10 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 prefs = vm.prefs,
                 onAuthor = { nav.navigate("works/$it") },
                 onLearners = { nav.navigate("learners") },
+                onWork = { work ->
+                    if (work.chapterCount == 1) nav.navigate("reader/${work.firstChapterId}")
+                    else nav.navigate("chapters/${work.id}")
+                },
                 onContinue = { nav.navigate("reader/$it") },
                 onAbout = { nav.navigate("about") },
                 onSettings = { nav.navigate("settings") },
