@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.spanishreader.data.AiSettings
+import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
 import app.spanishreader.data.Paragraph
 import app.spanishreader.data.ReadingPrefs
@@ -47,6 +48,7 @@ fun ReaderScreen(
     library: Library,
     prefs: ReadingPrefs,
     ai: AiSettings,
+    vm: LibraryViewModel,
     chapterId: Long,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -56,6 +58,7 @@ fun ReaderScreen(
     val paragraphs = rememberQuery(library, chapterId) { library.paragraphs(chapterId) }
     var fontSize by remember { mutableFloatStateOf(prefs.fontSize) }
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
+    var lookup by remember { mutableStateOf<String?>(null) }
 
     val title = ctx?.let {
         if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.fullLabel}" else it.work.displayTitle
@@ -95,7 +98,7 @@ fun ReaderScreen(
                 }
         }
 
-        // Selecting text offers Translate / Parse / Define (see SelectionToolbar.kt).
+        // Selecting text offers Look up / Translate / Parse / Define (see SelectionToolbar.kt).
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
@@ -105,6 +108,7 @@ fun ReaderScreen(
         val toolbar = remember(view, paragraphs) {
             ReaderTextToolbar(
                 view,
+                onLookup = { text -> lookup = text },
                 onAiAction = { action, text ->
                     aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
@@ -137,6 +141,18 @@ fun ReaderScreen(
                 }
             }
         } }
+
+        lookup?.let { text ->
+            DictionarySheet(
+                selection = text,
+                vm = vm,
+                onAskAi = { action ->
+                    lookup = null
+                    aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
+                },
+                onDismiss = { lookup = null },
+            )
+        }
 
         aiTarget?.let { target ->
             AiSheet(

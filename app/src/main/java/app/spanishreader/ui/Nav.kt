@@ -65,6 +65,7 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 library = library,
                 prefs = vm.prefs,
                 ai = vm.ai,
+                vm = vm,
                 chapterId = entry.arguments!!.getLong("chapterId"),
                 onBack = { nav.popBackStack() },
                 onOpenSettings = { nav.navigate("settings") },

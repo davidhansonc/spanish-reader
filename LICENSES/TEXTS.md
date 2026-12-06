@@ -11,5 +11,15 @@ license applies to copies that keep its name and license, the published spanish.
 keeps only the texts themselves and each work's ebook number (works.pg_id, e.g.
 2000), and the app says it is not affiliated with Project Gutenberg.
 
+# The dictionary
+
+dictionary.db (the offline Look up) is built from Wiktionary (https://en.wiktionary.org)
+Spanish entries, as extracted by github.com/doozan/spanish_data. Wiktionary text is
+available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/); the database is a derived work under
+the same license. The grammatical analyses (tense, person) are computed by this
+project's pipeline/es_morph.py. pipeline/dict_extra.data adds a few entries written
+for this project, under the same license.
+
 The app's source code is not covered by this file. Add a LICENSE file at the
 repository root for the code.

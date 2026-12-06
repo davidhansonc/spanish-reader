@@ -57,8 +57,26 @@ so a change to how a book is split can move saved positions.
 
 ## Selection tools
 
-Select text in the reader for **Translate**, **Parse** or **Define**. They call the
-Anthropic Messages API with your own API key (Settings), using the model you pick there.
+Select text in the reader for **Look up**, **Translate**, **Parse** or **Define**.
+
+**Look up** works offline, with no AI: for each selected word it shows the lemma and the
+grammatical form (*dijo* → *decir*, preterite, 3rd person singular; *dímelo* → *di* + *me* +
+*lo*; old spellings like *dixo* or *fué* through their modern form) and the Wiktionary
+entry. It needs `dictionary.db`, downloaded once (about 14 MB) from the sheet itself or
+from About. Tap a lemma to look it up; the sheet's buttons hand the selection to the AI.
+
+Translate, Parse and Define call the Anthropic Messages API with your own API key
+(Settings), using the model you pick there.
+
+## Offline dictionary
+
+`pipeline/build_dict.py` builds `dictionary.db` from Wiktionary's Spanish entries as
+extracted by [doozan/spanish_data](https://github.com/doozan/spanish_data) (CC BY-SA):
+headwords with senses, gender and etymology, plus every inflected form with its lemma.
+`pipeline/es_morph.py` names each verb form's tense and person by conjugating the lemma
+(regular endings, spelling and stem changes, a table of irregular verbs) and keeping
+the forms Wiktionary lists. The Build dictionary workflow publishes it monthly to the
+`library` release as `dictionary.db.gz` + `dictionary-manifest.json`.
 
 ## Library downloads
 

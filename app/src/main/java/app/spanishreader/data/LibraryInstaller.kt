@@ -27,31 +27,33 @@ data class LibraryManifest(
 }
 
 /**
- * Puts spanish.db in the app's files folder, either from a database bundled in
- * assets (handy during development) or by downloading the published release.
+ * Puts a database (spanish.db, or dictionary.db for the offline dictionary) in
+ * the app's files folder, either from a database bundled in assets (handy during
+ * development) or by downloading the published release.
  * New databases are written beside the old one and renamed over it, so a
  * failed download never leaves a broken library.
  */
 class LibraryInstaller(
     private val context: Context,
+    private val dbName: String = DB_NAME,
     /** GitHub token for a private repository's release files; blank for a public one. */
     private val githubToken: () -> String = { "" },
 ) {
 
-    val dbFile = File(context.filesDir, DB_NAME)
-    private val partFile = File(context.filesDir, "$DB_NAME.gz.part")
-    private val tmpFile = File(context.filesDir, "$DB_NAME.tmp")
+    val dbFile = File(context.filesDir, dbName)
+    private val partFile = File(context.filesDir, "$dbName.gz.part")
+    private val tmpFile = File(context.filesDir, "$dbName.tmp")
 
     fun isInstalled(): Boolean = dbFile.exists()
 
     fun hasBundledDb(): Boolean = try {
-        context.assets.open(DB_NAME).close(); true
+        context.assets.open(dbName).close(); true
     } catch (e: IOException) {
         false
     }
 
     suspend fun installBundled() = withContext(Dispatchers.IO) {
-        context.assets.open(DB_NAME).use { input ->
+        context.assets.open(dbName).use { input ->
             tmpFile.outputStream().use { input.copyTo(it, BUFFER) }
         }
         commit()
@@ -112,7 +114,7 @@ class LibraryInstaller(
             partFile.delete()
         }
 
-    /** Replace spanish.db with the freshly written temp file. The Library must be closed. */
+    /** Replace the database with the freshly written temp file. It must be closed. */
     fun commit() {
         if (!tmpFile.renameTo(dbFile)) {
             dbFile.delete()
