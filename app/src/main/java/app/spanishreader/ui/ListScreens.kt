@@ -43,12 +43,16 @@ fun AuthorsScreen(
     prefs: ReadingPrefs,
     onAuthor: (Long) -> Unit,
     onLearners: () -> Unit,
+    onWork: (Work) -> Unit,
     onContinue: (Long) -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val authors = rememberQuery(library) { library.authors() }
     val learnerCount = rememberQuery(library) { library.learnerWorks().size } ?: 0
+    // Titles are searched too: anonymous books (Lazarillo) sit under "Anónimo",
+    // which nobody would think to type.
+    val allWorks = rememberQuery(library) { library.allWorks() }.orEmpty()
     val lastRead = remember { prefs.lastRead() }
     val continueId = rememberQuery(library, lastRead) {
         lastRead?.let { library.findChapter(it.workKey, it.chapterRef) }
@@ -68,6 +72,9 @@ fun AuthorsScreen(
         val shown = if (folded.isEmpty()) authors else authors.filter {
             folded in foldForSearch(it.name)
         }
+        val shownWorks = if (folded.isEmpty()) emptyList() else allWorks.filter {
+            folded in foldForSearch(it.title) || (it.subtitle?.let { st -> folded in foldForSearch(st) } ?: false)
+        }
         // The search box sits above the list, not inside it: as a list item it was
         // rebuilt whenever the list above it changed, which dropped focus and the keyboard.
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
@@ -83,7 +90,7 @@ fun AuthorsScreen(
                         }
                     }
                 },
-                placeholder = { Text("Search authors") },
+                placeholder = { Text("Search authors and titles") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier
@@ -122,7 +129,7 @@ fun AuthorsScreen(
                         HorizontalDivider()
                     }
                 }
-                items(shown, key = { it.id }) { a ->
+                items(shown, key = { "a${it.id}" }) { a ->
                     ListItem(
                         headlineContent = { Text(a.name, fontFamily = ReaderFont) },
                         supportingContent = {
@@ -132,6 +139,33 @@ fun AuthorsScreen(
                         modifier = Modifier.clickable { onAuthor(a.id) },
                     )
                     HorizontalDivider()
+                }
+                if (shownWorks.isNotEmpty()) {
+                    item(key = "titles") {
+                        Text(
+                            "Titles",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                    items(shownWorks, key = { "w${it.id}" }) { w ->
+                        ListItem(
+                            headlineContent = { Text(w.displayTitle, fontFamily = ReaderFont) },
+                            supportingContent = {
+                                Text(listOfNotNull(w.authorName, if (w.collection == "learners") "Learners" else null)
+                                    .joinToString(" · "))
+                            },
+                            modifier = Modifier.clickable { onWork(w) },
+                        )
+                        HorizontalDivider()
+                    }
+                }
+                if (folded.isNotEmpty() && shown.isEmpty() && shownWorks.isEmpty()) {
+                    item(key = "none") {
+                        Text("No authors or titles match", Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
