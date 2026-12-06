@@ -1,0 +1,84 @@
+# Builds dictionary.db (offline Spanish-English dictionary and parser, from
+# Wiktionary via github.com/doozan/spanish_data) and publishes it to the
+# "library" release as dictionary.db.gz + dictionary-manifest.json, where the
+# app looks for it.
+name: Build dictionary
+
+on:
+  push:
+    branches: [main]
+    paths: [pipeline/build_dict.py, pipeline/es_morph.py, pipeline/dict_extra.data]
+  schedule:
+    - cron: "41 11 3 * *"     # monthly: the 3rd at 11:41 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if the Wiktionary data has not changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: build-library   # shares the release with Build library
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: library
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Get the Wiktionary extract
+        run: git clone --depth 1 https://github.com/doozan/spanish_data corpora/spanish_data
+
+      - name: Skip if nothing changed
+        id: check
+        run: |
+          src="spanish_data $(git -C corpora/spanish_data log -1 --format='%h %cs')"
+          mkdir -p prev
+          gh release download "$TAG" --pattern dictionary-manifest.json --dir prev || true
+          old=$(python -c "import json,sys; print(json.load(open('prev/dictionary-manifest.json')).get('corpus_versions',''))" 2>/dev/null || true)
+          echo "source: $src; published: $old"
+          if [ "$src" != "$old" ] || [ "${{ inputs.force }}" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test the builder and parser
+        if: steps.check.outputs.changed == 'true'
+        run: cd pipeline && python -m unittest tests.test_dict -v
+
+      - name: Build dictionary
+        if: steps.check.outputs.changed == 'true'
+        run: python pipeline/build_dict.py corpora/spanish_data --out dist/dictionary.db
+
+      - name: Spot-check lookups
+        if: steps.check.outputs.changed == 'true'
+        run: python pipeline/dict_lookup.py dist/dictionary.db dijo dixo fué dímelo vámonos casas hidalgo a
+
+      - name: Compress and write manifest
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          gzip -9 -k dist/dictionary.db
+          python pipeline/make_manifest.py dist/dictionary.db dist/dictionary.db.gz \
+            --url "https://github.com/${{ github.repository }}/releases/download/$TAG/dictionary.db.gz" \
+            --out dist/dictionary-manifest.json
+
+      - name: Publish to the "library" release
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Library" --latest=false \
+              --notes "Spanish text database and dictionary used by the app. Updated automatically."
+          fi
+          gh release upload "$TAG" dist/dictionary.db.gz --clobber
+          # Manifest last, so the app never sees it pointing at a file still uploading.
+          gh release upload "$TAG" dist/dictionary-manifest.json --clobber

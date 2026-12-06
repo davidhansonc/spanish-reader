@@ -14,6 +14,11 @@ class ReadingPrefs(context: Context) {
         get() = prefs.getLong("installed_version", 0L)
         set(v) = prefs.edit().putLong("installed_version", v).apply()
 
+    /** Version of the installed offline dictionary (dictionary-manifest.json "version"). */
+    var dictionaryVersion: Long
+        get() = prefs.getLong("dictionary_version", 0L)
+        set(v) = prefs.edit().putLong("dictionary_version", v).apply()
+
     data class Position(val n: Int)
     data class LastRead(val workKey: String, val chapterRef: String?, val label: String)
 

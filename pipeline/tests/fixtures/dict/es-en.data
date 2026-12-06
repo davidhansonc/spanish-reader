@@ -1,0 +1,247 @@
+_____
+casa
+pos: n
+  meta: {{es-noun|f|dim=casita}}
+  g: f
+  etymology: Inherited from Old Spanish casa, from Latin casa (“cottage”).
+  gloss: house
+    syn: (Peru, colloquial) jato
+_____
+casar
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|casarse}}
+  etymology: Probably from casa + -ar (lit. "to become a member of the house"). Compare also Italian accasare, Romanian căsători.
+  gloss: to marry, wed someone to (unite two others in wedlock)
+    q: transitive
+    syn: desposar
+  gloss: to marry off
+    q: transitive
+  gloss: to match (up), fit (together)
+    q: intransitive
+  gloss: to get married, marry (each other, one another)
+    q: reciprocal
+  gloss: to wed, marry, get married [+con]
+    q: reflexive
+  gloss: to stick by something or someone, to be attached to. [+con]
+    q: Latin America, reflexive
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  etymology: Derived from Latin cassāre.
+  gloss: to overturn
+    q: law
+    syn: anular; abrogar; derogar
+_____
+decir
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|decirse}}
+  usage: In nonstandard usage, decir may be conjugated like crujir in the imperfect subjunctive (dijieron, dijiera, etc.). It may also be conjugated like a regular -ir verb in the preterite and the imperfect subjunctive.
+  etymology: Inherited from Old Spanish "dezir", from Latin "dīcere", from Proto-Italic "*deikō", from Proto-Indo-European "*déyḱeti" (“to show, point out”).
+  gloss: to say, to tell, to name, to mention
+  gloss: to pronounce, sound out
+    syn: pronunciar
+  gloss: to say, opine
+  gloss: to say (of writing)
+    syn: poner
+  gloss: to show; to demonstrate
+  gloss: to call [+dative]
+    q: Latam, Canary
+    syn: llamar
+  gloss: to be said (passive voice structure)
+    q: reflexive
+    _gloss: it is said
+  gloss: to declare
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: Inherited from Old Spanish "dezir", from Latin "dīcere", from Proto-Italic "*deikō", from Proto-Indo-European "*déyḱeti" (“to show, point out”).
+  gloss: saying
+  gloss: idle talk
+_____
+dixo
+pos: v
+  meta: {{head|es|verb form}}
+  gloss: obsolete spelling of "dijo"
+_____
+el
+pos: art
+  meta: {{head|es|article|plural|los|feminine|la|feminine plural|las|neuter|lo}}
+  usage: * The prepositions de and a contract with el, unless el is part of a proper noun.\n*: El libro del niño me enseñó sobre la oscilación de El Niño. ― The boy's book taught me about the oscillation of El Niño.\n*: Fuimos a El Salvador y le rezamos al Salvador. ― We went to El Salvador and prayed to the Savior.\n* Spanish definite articles are used in some contexts where English uses possessive pronouns.\n*: Tengo las manos sucias. ― My hands are dirty.\n*: Me duele la pierna. ― My leg hurts.\n* Spanish definite articles are used when talking about a whole group in general or abstract notions, unlike English ones.\n*: Los guepardos son el animal terrestre más veloz. ― Cheetahs are the fastest land animal.\n*: El amor es siempre paciente y amable. ― Love is always patient and kind.\n* In many places such as Catalonia and Andalusia, definite articles are commonly used before people's names, for example:\n*: ¿Te has enterado de lo que le ha pasado a la Lucía? ― Did you hear about what happened to Lucía?
+  etymology: From Latin "ille". {{false cognate|ar|ال}}.
+  gloss: masculine singular definite article; the
+pos: art
+  meta: {{head|es|article|feminine plural|las|cat2=determiners}}
+  etymology: Inherited from Old Spanish ela, from Latin illa.
+  gloss: feminine singular definite article used before nouns which start with a stressed /a/:
+_____
+fermoso
+pos: adj
+  meta: {{es-adj}}
+  gloss: obsolete form of "hermoso"
+_____
+fuí
+pos: v
+  meta: {{head|es|verb form}}
+  gloss: {{es-superseded spelling of|fui|1952}}
+_____
+hablar
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|hablarse}}
+  etymology: From Old Spanish "fablar", from Latin "fābulārī" (“chat, converse”). Doublet of fabular, which was borrowed from Latin.
+  gloss: to talk; to speak; to communicate using words [+con (with), along with de or sobre (about), along with en (in (a language)), along with dative (person spoken to), along with accusative (what is said)]
+  gloss: to speak (a language)
+    q: transitive
+  gloss: to talk or speak regularly with someone, sometimes online [+con (with)]
+    q: reflexive, informal
+_____
+hidalgo
+pos: adj
+  meta: {{es-adj}}
+  etymology: Inherited from Old Spanish "fidalgo", contracted from the also-attested fijo d'algo. Compare pt,gl "fidalgo".
+  gloss: pertaining to the lowest rank of nobility
+  gloss: noble
+    syn: noble
+pos: n
+  meta: {{es-noun|m|f=+}}
+  g: m
+  etymology: Inherited from Old Spanish "fidalgo", contracted from the also-attested fijo d'algo. Compare pt,gl "fidalgo".
+  gloss: minor noble or nobleman, a hidalgo
+  gloss: drinking an entire glass of alcohol in one big gulp; to chug
+    q: Spain
+  gloss: the final year that a public servant is in office
+    q: Mexico
+  gloss: a 1000 Mexican peso bill (which displays Miguel Hidalgo)
+    q: Mexico, colloquial
+_____
+ir
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|irse}}
+  usage: * ir is similar to estar in many senses.\n** Estar + gerund expresses the fact that the action of the verb is happening on the immediate present, with no inherent sense of past or future movement through time or space. It's the standard and more common expression.\n** "Ella está cantando" (She is singing) could imply: \n*** Current Action (She is singing right now)\n*** Continuous State (She is currently engaged in an event where she regularly sings, but might not be doing so at the moment)\n*** (now (dated) or (formal)): Habitual action "she sings in the morning every day"\n** ir + gerund expresses a kind of iterative or durative aspect. It emphasizes that the action involves movement or change over time, particularly along a longer process or journey, one that will usually be continued into the future. It is less common in casual speech and is mostly found in formal or literary works.\n** "Ella va cantando" (She goes on singing) could imply:\n*** She is moving and singing, either simultaneously or independently (She could move, stop to sing, and then continue moving). Either moving and singing with no defined direction through different locations (She goes around singing wherever she is) or along a specified path.\n*** The continuous and habitual nature and development of the action over the past, present and often future (She sings little by little and improves over time) Emphasizes progression and the gradual unfolding of a habitual action.\n* The basic meaning "go" applies to any kind of animate or inanimate motion: walk, ride, sail, fly, etc.
+  etymology: Inherited from Latin "īre" (“to go”). Forms beginning with /b/ such as voy (“I go”) are inherited from Latin "vādere" (“to go”). Forms beginning with /f/ such as fui (“I went”) are inherited from Latin "esse" (“to be”), which are a result of suppletion with ser (“to be”). The imperative voseo form, andá, is a result of suppletion with andar (“to walk”).
+  gloss: to go, can sometimes be translated with to come
+    id: move
+    q: intransitive, also  reflexive
+    syn: (sometimes) venir
+  gloss: to leave, to go away, to depart
+    q: reflexive
+  gloss: to head towards or lead to a place away from the speaker
+    q: intransitive
+  gloss: to extend in time or space, from one point to another
+    q: intransitive, said of a thing
+  gloss: to play
+    q: intransitive, card games
+  gloss: to approach or consider (something) from a specific angle, or to direct attention towards a particular goal
+    q: intransitive
+  gloss: with an adjective or adjectival phrase, to be in a temporary state
+    q: copulative
+    syn: estar
+  gloss: with a gerund, forms the progressive aspect
+    q: auxiliary
+    syn: estar
+  gloss: to dressed in some way, to look some way (most often in terms of clothes) (ellipsis of ir vestido or similar phrases)
+    q: copulative
+  gloss: to work, to function, to go (well or poorly)
+    q: intransitive
+  gloss: to be suitable or apt for its purpose, to match or suit well (of clothing)
+    q: with dative object, said of things or people
+  gloss: to be about (a movie, a show, a game, a book, etc) [+de or sobre]
+    q: intransitive
+    syn: tratar
+  gloss: to be staked or bet in a dispute or competition (only used in the third-person plural present indicative form van to entice someone to engage in a bet)
+    q: intransitive, said of a thing, especially a sum of money
+  gloss: indicates an inclination towards a particular profession or career path, especially one that is perceived in other people based on their current skills or personality
+    q: intransitive
+  gloss: indicates the pursuit of a particular career or vocation [+por (career or vocation)]
+    q: intransitive
+  gloss: indicates adherence to a specific linguistic pattern or rules, like conjugation
+    q: intransitive, of an element of a language
+  gloss: to support a team [+dative]
+    q: intransitive, colloquial
+  gloss: to leak out (with liquids and gasses), to boil away, to go flat (gas in drinks)
+    q: reflexive
+  gloss: to overflow
+    q: reflexive
+  gloss: to go out (lights)
+    q: reflexive
+  gloss: to finish, to wear out, to disappear (e.g. money, paint, pains, mechanical parts)
+    q: reflexive
+  gloss: to die
+    q: reflexive
+  gloss: to break wind, to fart
+    q: reflexive, informal
+  gloss: to wet/soil oneself (i.e., urinate or defecate in one's pants)
+    q: reflexive, informal
+  gloss: to come, to cum, to ejaculate, to orgasm
+    q: reflexive, vulgar
+_____
+merced
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: Inherited from Old Spanish merced, from Latin mercēdem (“pay, wage, reward”), from merx (“merchandise”), from Proto-Italic &#42;merks.
+  gloss: mercy
+    syn: gracia; misericordia; piedad
+_____
+mesmo
+pos: adj
+  meta: {{es-adj}}
+  gloss: alternative form of "mismo"
+    q: obsolete outside New Mexico or colloquial
+_____
+ser
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  usage: Spanish has two different verbs that are usually translated to English as "to be": ser, which relates to essence, and estar, which relates to state; these verbs are generally not interchangeable. Contrast the following:\n* El hombre está feliz. ― The man is happy [i.e., in a good mood].\n* El hombre es feliz. ― The man is happy [i.e., a joyous person].\n* ¿Estás loco? ― Are you crazy [i.e., out of your mind]?\n* ¿Eres loco? ― Are you crazy [i.e., an insane person]?\n* El hombre está en España. ― The man is [currently located] in Spain.\n* El hombre es de España. ― The man is [originally] from Spain.\n* ¿Cómo estás? ― How are you?\n* ¿Cómo eres? ― What are you like?\n\nThe "essence/state" distinction between the two verbs is often misinterpreted as a "permanent/temporary" distinction. In most contexts these distinctions are practically synonymous (including all of the above examples) but there exist cases in which they are not, and using the latter distinction can lead one to choosing the incorrect verb. For example:\n* Mi abuelito está muerto. ― My grandad is dead.\n* ¡Todavía somos jóvenes! ― We are still young!\n\nAlso, when stating the location of an object (but not an event), estar is used, regardless of whether the location is permanent or not:\n* Madrid está en el centro de España. ― Madrid is in central Spain.\n\nThe participle of this verb is usually invariable and used exclusively after the auxiliar verb haber, being sido. The inflections sida, sidos and sidas are strictly theoretical and practically never used in standard Spanish.
+  etymology: From la-eme "essere", from Latin "esse". The form sois (“you are”) derives from a Vulgar Latin "*sutis".\n\nAlong the way, the verb absorbed seer < sedēre (“sit”). The present subjunctive may either be from the latter verb (Latin sedeām > Old Spanish *seya > modern Spanish sea) or from esse's present subjunctive extended with the Latin third conjugation present subjunctive endings (Latin sī- + -ām = *sīām > modern Spanish sea).
+  gloss: to be (essentially or identified as)
+    q: copulative
+  gloss: to be (in the passive voice sense)
+    q: auxiliary
+  gloss: to exist; to occur
+    q: impersonal
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: From la-eme "essere", from Latin "esse". The form sois (“you are”) derives from a Vulgar Latin "*sutis".\n\nAlong the way, the verb absorbed seer < sedēre (“sit”). The present subjunctive may either be from the latter verb (Latin sedeām > Old Spanish *seya > modern Spanish sea) or from esse's present subjunctive extended with the Latin third conjugation present subjunctive endings (Latin sī- + -ām = *sīām > modern Spanish sea).
+  gloss: a being, organism
+    syn: organismo
+  gloss: nature, essence
+    syn: naturaleza; esencia
+  gloss: value, worth
+    syn: valor; precio
+_____
+si
+pos: conj
+  meta: {{head|es|conjunctions}}
+  etymology: Inherited from Latin si (“if”).
+  gloss: if, whether
+  gloss: points out something obvious, usually not translated
+    q: often after pero
+_____
+sí
+pos: particle
+  meta: {{head|es|particle|cat2=phrasebook}}
+  usage: * In Spanish, sí can be used to give positive emphasis to a verb, usually when something else is negated in the opposite way. This is translated with English do.\n:: Yo no sé jugar al fútbol, pero tú sí sabes jugar al fútbol. ― I don't know how to play soccer, but you do know how to play soccer.\n: The affirmation can also be put before the negation.\n:: Yo (sí) sé jugar al fútbol, pero tú no sabes jugar al fútbol. ― I (do) know how to play soccer, but you don't know how to play soccer.\n: As in English, we can drop verbs that are unnecessarily repeated.\n:: Yo no sé jugar al fútbol, pero tú sí. ― I don't know how to play soccer, but you do.\n: The same thing can be done when the negation is after the affirmation, leaving just a no, which is translated with don't in English.\n:: Yo (sí) sé jugar al fútbol, pero tú no. ― I (do) know how to play soccer, but you don't.\n: The negation can be implicit:\n:: Esto sí es una fiesta. ― This sure is a party. / This is what I call a party. (literally "This IS a party", as opposed to other parties which are not as good)\n: For words with similar functions in other languages, see French "si", Italian "sì", Portuguese "sim", Dutch "wel", Afrikaans "wel", and German "schon". See also Russian "и".
+  etymology: Inherited from Old Spanish "sy", from Latin "sīc (est)".\n\nUntil the 14-15th century, sí was used as an adverb of manner synonymous with así (“like this, thus”); in early Modern Spanish started being used as an particle of affirmation attached to verb (as in sí hago ("yes, I do")), and eventually got to its modern usage as a single independent particle via ellipsis of such forms.
+  gloss: yes, yeah, (used to respond affirmatively to a question, used both informally and formally)
+    syn: (colloquial, Mexico, Guatemala) simón; (colloquial) sip
+  gloss: Used to give contrastive positive emphasis to a verb, which is often omitted. Functions similarly to English do
+  gloss: really, actually, indeed
+pos: interj
+  meta: {{head|es|interjection|head=¿sí?}}
+  etymology: Inherited from Old Spanish "sy", from Latin "sīc (est)".\n\nUntil the 14-15th century, sí was used as an adverb of manner synonymous with así (“like this, thus”); in early Modern Spanish started being used as an particle of affirmation attached to verb (as in sí hago ("yes, I do")), and eventually got to its modern usage as a single independent particle via ellipsis of such forms.
+  gloss: hello? (used when answering a phone call)
+    q: Spain
+    syn: diga; dígame; dime; aló; bueno; hola
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: Inherited from Old Spanish "sy", from Latin "sīc (est)".\n\nUntil the 14-15th century, sí was used as an adverb of manner synonymous with así (“like this, thus”); in early Modern Spanish started being used as an particle of affirmation attached to verb (as in sí hago ("yes, I do")), and eventually got to its modern usage as a single independent particle via ellipsis of such forms.
+  gloss: yes; aye, ay; approbation, acceptance
+pos: pron
+  meta: {{head|es|pronoun}}
+  etymology: Inherited from Latin "sibi", from Proto-Indo-European "*sébʰye", dative of *swé (“self”). Cognate with French "soi", Italian "sé", and Portuguese "si".
+  gloss: prepositional form of se
+    _gloss: himself, herself, itself, themself, themselves
+      q: in the third person proper, with él/ellos/etc.
+    _gloss: yourself, yourselves
+      q: in the third-personal second person, with usted(es)

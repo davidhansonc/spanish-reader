@@ -34,6 +34,24 @@ python -m unittest discover -s tests   # offline checks on small HTML fixtures (
 
 Save reading positions as `pg_id + chapter ref + paragraph n`; row ids change per build.
 
+## Dictionary: Wiktionary → dictionary.db
+
+```sh
+git clone --depth 1 https://github.com/doozan/spanish_data ../corpora/spanish_data
+python build_dict.py ../corpora/spanish_data --out dictionary.db   # about 30 s, 44 MB
+python dict_lookup.py dictionary.db dijo dixo dímelo               # look words up as the app does
+```
+
+- **build_dict.py** reads `es-en.data` (headwords, senses) and `es_allforms.csv` (form → lemma),
+  adds `dict_extra.data` (a few words the extract lacks, such as the preposition *a*), and
+  writes `entries / forms / tagsets / meta`. Verb forms with attached pronouns (*dámelo*) are
+  left out when the bare form is listed; the app splits them off.
+- **es_morph.py** names each verb form's slot (tense, mood, person) by conjugating the lemma,
+  trying each stem-change pattern and keeping the one that explains most listed forms
+  (99.7% of Wiktionary's verb forms placed). Also `fold()`, the lookup key (lower case, no
+  accents, ñ kept), and the clitic splitter; `app/.../data/Dictionary.kt` copies both.
+- **dict_lookup.py** is the reference lookup; `Dictionary.kt` follows the same steps.
+
 ## Also here
 
 - **check_report.py** stops CI publishing a library that shrank (compares build reports).

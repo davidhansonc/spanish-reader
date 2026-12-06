@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.UpdateState
 import app.spanishreader.data.Library
+import app.spanishreader.data.LibraryManifest
 
 /** Shown when no library is installed yet. */
 @Composable
@@ -76,6 +77,34 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
             UpdateControls(vm, firstInstall = false)
 
             HorizontalDivider()
+            Text("Offline dictionary", style = MaterialTheme.typography.titleMedium)
+            val dict = vm.dictionary
+            if (dict == null) {
+                Text(
+                    "Look up (in the reader's selection menu) works without the internet once the " +
+                        "dictionary is downloaded.",
+                )
+            } else {
+                val dictMeta = rememberQuery(dict) {
+                    listOf("built_at", "entries", "forms").associateWith { dict.meta(it) }
+                }
+                Text("Built: ${dictMeta?.get("built_at") ?: "—"}")
+                Text(
+                    "${dictMeta?.get("entries") ?: "—"} entries, ${dictMeta?.get("forms") ?: "—"} inflected forms",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            UpdateControls(
+                state = vm.dictUpdate,
+                what = "dictionary",
+                firstInstall = dict == null,
+                onCheck = vm::checkDictionary,
+                onDownload = vm::downloadDictionary,
+                onCancel = vm::cancelDictionaryDownload,
+                centered = false,
+            )
+
+            HorizontalDivider()
             Text("Texts and licenses", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Spanish texts from Project Gutenberg (gutenberg.org), public domain in the USA. " +
@@ -86,41 +115,69 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
                     "header, footer and license text removed. This app is not affiliated with Project Gutenberg.",
                 style = MaterialTheme.typography.bodySmall,
             )
+            Text(
+                "Dictionary definitions and word forms from Wiktionary (en.wiktionary.org), " +
+                    "CC BY-SA 4.0, as extracted by the spanish_data project (github.com/doozan/spanish_data). " +
+                    "The grammatical analyses are worked out by this app's own rules and can be wrong.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
 
 @Composable
-private fun UpdateControls(vm: LibraryViewModel, firstInstall: Boolean) {
+private fun UpdateControls(vm: LibraryViewModel, firstInstall: Boolean) = UpdateControls(
+    state = vm.update,
+    what = "library",
+    firstInstall = firstInstall,
+    onCheck = vm::checkForUpdate,
+    onDownload = vm::download,
+    onCancel = vm::cancelDownload,
+)
+
+/** Check / download / progress controls for the library or the offline dictionary. */
+@Composable
+fun UpdateControls(
+    state: UpdateState,
+    what: String,                 // "library", "dictionary"
+    firstInstall: Boolean,
+    onCheck: () -> Unit,
+    onDownload: (LibraryManifest) -> Unit,
+    onCancel: () -> Unit,
+    centered: Boolean = firstInstall,
+) {
     Column(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = if (firstInstall) Alignment.CenterHorizontally else Alignment.Start,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        when (val u = vm.update) {
+        when (val u = state) {
             UpdateState.Idle ->
-                OutlinedButton(onClick = vm::checkForUpdate) {
-                    Text(if (firstInstall) "Check for library" else "Check for updates")
+                OutlinedButton(onClick = onCheck) {
+                    Text(if (firstInstall) "Check for the $what" else "Check for updates")
                 }
             UpdateState.Checking -> CircularProgressIndicator()
             UpdateState.UpToDate -> {
-                Text("The library is up to date.")
-                OutlinedButton(onClick = vm::checkForUpdate) { Text("Check again") }
+                Text("The $what is up to date.")
+                OutlinedButton(onClick = onCheck) { Text("Check again") }
             }
             is UpdateState.Available -> {
-                Text(if (firstInstall) "Library: ${u.manifest.sizeMb} MB" else "A new library is available (${u.manifest.sizeMb} MB).")
-                Button(onClick = { vm.download(u.manifest) }) { Text("Download") }
+                Text(
+                    if (firstInstall) "${what.replaceFirstChar { it.uppercase() }}: ${u.manifest.sizeMb} MB"
+                    else "A new $what is available (${u.manifest.sizeMb} MB).",
+                )
+                Button(onClick = { onDownload(u.manifest) }) { Text("Download") }
             }
             is UpdateState.AppTooOld ->
-                Text("A newer library is available, but it needs a newer version of the app.")
+                Text("A newer $what is available, but it needs a newer version of the app.")
             is UpdateState.Downloading -> {
                 LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
                 Text(if (u.progress >= 1f) "Unpacking…" else "${(u.progress * 100).toInt()}%")
-                OutlinedButton(onClick = vm::cancelDownload) { Text("Cancel") }
+                OutlinedButton(onClick = onCancel) { Text("Cancel") }
             }
             is UpdateState.Failed -> {
                 Text(u.message, color = MaterialTheme.colorScheme.error)
-                OutlinedButton(onClick = vm::checkForUpdate) { Text("Try again") }
+                OutlinedButton(onClick = onCheck) { Text("Try again") }
             }
         }
     }

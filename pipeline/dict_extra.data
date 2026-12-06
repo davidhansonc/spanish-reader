@@ -1,0 +1,45 @@
+_____
+a
+pos: prep
+  etymology: Inherited from Old Spanish "a", from Latin "ad" (“to, toward”).
+  usage: a + el contracts to al.
+  gloss: to, toward (indicating direction or destination)
+  gloss: at (indicating a point in time or a place): a las tres, a la puerta
+  gloss: marks a definite person or personified thing as the direct object ("personal a"): Vi a Juan.
+  gloss: marks the indirect object: Se lo di a mi hermano.
+  gloss: on, by, in (indicating manner or means): a pie, a mano, a caballo
+  gloss: per, a (indicating rate or price): dos veces a la semana, a diez reales la vara
+  gloss: from (with verbs of taking, buying, stealing): Se lo compré a un vecino.
+  gloss: introduces an infinitive after verbs of motion, beginning and the like: Vino a verme. Empezó a llorar.
+  gloss: (with an infinitive, at the start of a clause) if: A no ser por ti...
+_____
+Sr.
+pos: n
+  g: m
+  gloss: abbreviation of "señor"
+_____
+Sra.
+pos: n
+  g: f
+  gloss: abbreviation of "señora"
+_____
+Srta.
+pos: n
+  g: f
+  gloss: abbreviation of "señorita"
+_____
+Ud.
+pos: pron
+  gloss: abbreviation of "usted"
+_____
+Uds.
+pos: pron
+  gloss: abbreviation of "ustedes"
+_____
+Vd.
+pos: pron
+  gloss: abbreviation of "usted"
+_____
+Vds.
+pos: pron
+  gloss: abbreviation of "ustedes"
