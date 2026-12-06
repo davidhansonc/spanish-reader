@@ -191,6 +191,10 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
 
         creators = [a for a in meta.authors if a.role == "creator"] or meta.authors
         main = creators[0] if creators else None
+        # Gutenberg files unsigned books under several agents ("Anonymous", "Various") or
+        # none; all show as "Anónimo", so give them one author row, not one per agent.
+        if main and display_name(main.name) == "Anónimo":
+            main = None
         key = main.pg_agent if main else "anon"
         if key in ov["exclude_authors"]:
             continue
@@ -207,7 +211,7 @@ def build(out: Path, only: set[int] | None, fts: bool) -> dict:
             stats["authors"] += 1
 
         others = [f"{display_name(a.name)} ({a.role})" if a.role != "creator" else display_name(a.name)
-                  for a in meta.authors if a is not main]
+                  for a in meta.authors if a is not main and display_name(a.name) != "Anónimo"]
         cur = db.execute(
             "INSERT INTO works(author_id, pg_id, title, subtitle, other_authors, subjects, issued,"
             " heading_mode, chars, collection, sort_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
