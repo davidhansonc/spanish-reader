@@ -9,19 +9,18 @@ import android.view.View
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
-import app.spanishreader.data.AiAction
 
 /**
  * Replaces the standard text-selection menu in the reader with
- * Look up (offline dictionary) / Translate / Parse / Define / Copy / Select all.
+ * Dictionary / Parsing (both offline) / AI (Define, Translate, Explain) / Copy / Select all.
  *
  * Compose doesn't hand the selected text to a custom toolbar, so for these
  * actions we trigger Copy and read the text back from the clipboard.
  */
 class ReaderTextToolbar(
     private val view: View,
-    private val onLookup: (String) -> Unit,
-    private val onAiAction: (AiAction, String) -> Unit,
+    private val onLookup: (String, LookupTab) -> Unit,
+    private val onAi: (String) -> Unit,
 ) : TextToolbar {
 
     private var actionMode: ActionMode? = null
@@ -78,8 +77,9 @@ class ReaderTextToolbar(
 
         private fun populate(menu: Menu) {
             if (onCopy != null) {
-                menu.add(Menu.NONE, ID_LOOKUP, 0, "Look up")
-                AiAction.entries.forEachIndexed { i, a -> menu.add(Menu.NONE, i, i + 1, a.label) }
+                menu.add(Menu.NONE, ID_DICTIONARY, 0, "Dictionary")
+                menu.add(Menu.NONE, ID_PARSING, 1, "Parsing")
+                menu.add(Menu.NONE, ID_AI, 2, "AI")
                 menu.add(Menu.NONE, ID_COPY, 10, android.R.string.copy)
             }
             if (onSelectAll != null) menu.add(Menu.NONE, ID_SELECT_ALL, 11, android.R.string.selectAll)
@@ -88,21 +88,20 @@ class ReaderTextToolbar(
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             when (val id = item.itemId) {
                 ID_COPY -> onCopy?.invoke()
-                ID_LOOKUP -> {
-                    onCopy?.invoke()
-                    val text = clipboardText().replace(Regex("\\s+"), " ").trim()
-                    if (text.isNotEmpty()) onLookup(text)
-                }
                 ID_SELECT_ALL -> {
                     onSelectAll?.invoke()
                     return true      // keep the menu open on the larger selection
                 }
-                else -> {
-                    val action = AiAction.entries.getOrNull(id) ?: return false
+                ID_DICTIONARY, ID_PARSING, ID_AI -> {
                     onCopy?.invoke()
                     val text = clipboardText().replace(Regex("\\s+"), " ").trim()
-                    if (text.isNotEmpty()) onAiAction(action, text)
+                    if (text.isNotEmpty()) when (id) {
+                        ID_DICTIONARY -> onLookup(text, LookupTab.Dictionary)
+                        ID_PARSING -> onLookup(text, LookupTab.Parsing)
+                        else -> onAi(text)
+                    }
                 }
+                else -> return false
             }
             hide()
             return true
@@ -119,7 +118,9 @@ class ReaderTextToolbar(
     }
 
     private companion object {
-        const val ID_LOOKUP = 99
+        const val ID_DICTIONARY = 97
+        const val ID_PARSING = 98
+        const val ID_AI = 99
         const val ID_COPY = 100
         const val ID_SELECT_ALL = 101
     }

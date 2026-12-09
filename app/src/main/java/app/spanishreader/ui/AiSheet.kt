@@ -47,7 +47,7 @@ data class AiTarget(
 )
 
 /**
- * Bottom sheet with Translate / Parse / Define tabs for a selection.
+ * Bottom sheet with Define / Translate / Explain tabs for a selection.
  * Each tab is requested the first time it's opened and kept while the sheet is open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,7 +111,7 @@ fun AiSheet(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Add your Anthropic API key in Settings to use Translate, Parse and Define.")
+                        Text("Add your Anthropic API key in Settings to use Define, Translate and Explain.")
                         Button(onClick = onOpenSettings) { Text("Open Settings") }
                     }
                     result == null -> CircularProgressIndicator()

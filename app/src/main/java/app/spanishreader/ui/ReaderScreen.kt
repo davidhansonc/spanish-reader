@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.spanishreader.data.AiAction
 import app.spanishreader.data.AiSettings
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
@@ -59,6 +60,7 @@ fun ReaderScreen(
     var fontSize by remember { mutableFloatStateOf(prefs.fontSize) }
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
     var lookup by remember { mutableStateOf<String?>(null) }
+    var lookupTab by remember { mutableStateOf(LookupTab.Dictionary) }
 
     val title = ctx?.let {
         if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.fullLabel}" else it.work.displayTitle
@@ -69,6 +71,7 @@ fun ReaderScreen(
         subtitle = ctx?.authorName,
         onBack = onBack,
         actions = {
+            DictionaryButton(onClick = { lookupTab = LookupTab.Dictionary; lookup = "" })
             TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
                 Text("A−", fontSize = 14.sp)
             }
@@ -98,7 +101,7 @@ fun ReaderScreen(
                 }
         }
 
-        // Selecting text offers Look up / Translate / Parse / Define (see SelectionToolbar.kt).
+        // Selecting text offers Dictionary / Parsing / AI (see SelectionToolbar.kt).
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
@@ -108,9 +111,9 @@ fun ReaderScreen(
         val toolbar = remember(view, paragraphs) {
             ReaderTextToolbar(
                 view,
-                onLookup = { text -> lookup = text },
-                onAiAction = { action, text ->
-                    aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
+                onLookup = { text, tab -> lookupTab = tab; lookup = text },
+                onAi = { text ->
+                    aiTarget = AiTarget(AiAction.Define, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
             )
         }
@@ -146,11 +149,12 @@ fun ReaderScreen(
             DictionarySheet(
                 selection = text,
                 vm = vm,
-                onAskAi = { action ->
+                onAskAi = { query ->
                     lookup = null
-                    aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
+                    aiTarget = AiTarget(AiAction.Define, query, contextAround(paragraphs, query, listState.firstVisibleItemIndex), source)
                 },
                 onDismiss = { lookup = null },
+                initialTab = lookupTab,
             )
         }
 

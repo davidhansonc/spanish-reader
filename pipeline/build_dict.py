@@ -19,7 +19,7 @@ Schema (schema_version 1):
   forms(key, form, lemma, pos, tags, via)   WITHOUT ROWID, primary key starts with key
       key   fold(form): lower case without accents, the lookup column
       form  '' when it equals key (most rows), saves space
-      tags  tagsets.id; tagsets.text is "preterite, 3rd person singular; ..." or ""
+      tags  tagsets.id; tagsets.text is "preterite indicative, 3rd person singular; ..." or ""
       via   for an old or variant spelling, the standard form it was resolved
             through (dixo -> via dijo -> decir); '' otherwise
   Forms that are a listed verb form plus attached pronouns (dámelo) are left

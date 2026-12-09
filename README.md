@@ -57,15 +57,19 @@ so a change to how a book is split can move saved positions.
 
 ## Selection tools
 
-Select text in the reader for **Look up**, **Translate**, **Parse** or **Define**.
+Select text in the reader for **Dictionary**, **Parsing** or **AI**.
 
-**Look up** works offline, with no AI: for each selected word it shows the lemma and the
-grammatical form (*dijo* → *decir*, preterite, 3rd person singular; *dímelo* → *di* + *me* +
+**Dictionary** and **Parsing** work offline, with no AI (one sheet, two tabs): for each selected word it shows the lemma and the
+grammatical form (*dijo* → *decir*, preterite indicative, 3rd person singular; *dímelo* → *di* + *me* +
 *lo*; old spellings like *dixo* or *fué* through their modern form) and the Wiktionary
-entry. It needs `dictionary.db`, downloaded once (about 14 MB) from the sheet itself or
-from About. Tap a lemma to look it up; the sheet's buttons hand the selection to the AI.
+entry, with a Parsing box that lists every reading of the word (verbs: tense, mood,
+person, number; nouns and adjectives: gender, number; pronouns: person, number, case).
+The book icon in the top bar (home screen and reader) opens the same sheet with a search
+field, to look up any word. It needs `dictionary.db`, downloaded once (about 14 MB) from
+the sheet itself or from About. Tap a lemma to look it up; the sheet's buttons hand the
+word to the AI.
 
-Translate, Parse and Define call the Anthropic Messages API with your own API key
+**AI** opens Define, Translate and Explain tabs, which call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
 
 ## Offline dictionary
