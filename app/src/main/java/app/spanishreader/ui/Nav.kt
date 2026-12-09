@@ -1,6 +1,10 @@
 package app.spanishreader.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -14,6 +18,11 @@ import app.spanishreader.data.Library
 fun AppNav(library: Library, vm: LibraryViewModel) {
     val nav = rememberNavController()
     val idArg = { name: String -> listOf(navArgument(name) { type = NavType.LongType }) }
+    // The dictionary button on the home screen opens the search sheet over it.
+    var dictionaryOpen by remember { mutableStateOf(false) }
+    if (dictionaryOpen) {
+        DictionarySheet(selection = "", vm = vm, onAskAi = null, onDismiss = { dictionaryOpen = false })
+    }
 
     NavHost(nav, startDestination = "authors") {
         composable("authors") {
@@ -29,6 +38,7 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 onContinue = { nav.navigate("reader/$it") },
                 onAbout = { nav.navigate("about") },
                 onSettings = { nav.navigate("settings") },
+                onDictionary = { dictionaryOpen = true },
             )
         }
         composable("works/{authorId}", idArg("authorId")) { entry ->

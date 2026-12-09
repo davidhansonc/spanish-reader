@@ -69,6 +69,7 @@ fun ReaderScreen(
         subtitle = ctx?.authorName,
         onBack = onBack,
         actions = {
+            DictionaryButton(onClick = { lookup = "" })
             TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
                 Text("A−", fontSize = 14.sp)
             }
@@ -146,9 +147,9 @@ fun ReaderScreen(
             DictionarySheet(
                 selection = text,
                 vm = vm,
-                onAskAi = { action ->
+                onAskAi = { action, query ->
                     lookup = null
-                    aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
+                    aiTarget = AiTarget(action, query, contextAround(paragraphs, query, listState.firstVisibleItemIndex), source)
                 },
                 onDismiss = { lookup = null },
             )

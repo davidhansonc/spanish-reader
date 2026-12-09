@@ -96,7 +96,7 @@ class BuildAndLookupTest(unittest.TestCase):
     def test_inflected_verb(self):
         a = self.look("dijo")["analyses"]
         self.assertEqual(a[0]["lemma"], "decir")
-        self.assertIn("preterite, 3rd person singular", a[0]["tags"])
+        self.assertIn("preterite indicative, 3rd person singular", a[0]["tags"])
         self.assertTrue(a[0]["entries"][0]["senses"])
 
     def test_old_spelling_resolves_through_the_modern_one(self):
@@ -124,7 +124,7 @@ class BuildAndLookupTest(unittest.TestCase):
     def test_old_vosotros_ending(self):
         a = self.look("hablastes")["analyses"]
         self.assertEqual(a[0]["lemma"], "hablar")
-        self.assertIn("preterite, 2nd person plural", a[0]["tags"])
+        self.assertIn("preterite indicative, 2nd person plural", a[0]["tags"])
 
     def test_unknown_word(self):
         r = self.look("xyzzy")

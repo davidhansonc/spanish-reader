@@ -63,8 +63,8 @@ IMP_LABEL = {
 TENSE_LABEL = {
     "pres": "present indicative",
     "impf": "imperfect indicative",
-    "pret": "preterite",
-    "fut": "future",
+    "pret": "preterite indicative",
+    "fut": "future indicative",
     "cond": "conditional",
     "psub": "present subjunctive",
     "isra": "imperfect subjunctive (-ra)",

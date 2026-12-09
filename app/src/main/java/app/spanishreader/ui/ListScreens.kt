@@ -47,6 +47,7 @@ fun AuthorsScreen(
     onContinue: (Long) -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
+    onDictionary: () -> Unit,
 ) {
     val authors = rememberQuery(library) { library.authors() }
     val learnerCount = rememberQuery(library) { library.learnerWorks().size } ?: 0
@@ -63,6 +64,7 @@ fun AuthorsScreen(
     ScreenScaffold(
         title = "Spanish Reader",
         actions = {
+            DictionaryButton(onDictionary)
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             IconButton(onClick = onAbout) { Icon(Icons.Filled.Info, contentDescription = "About") }
         },
