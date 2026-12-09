@@ -9,6 +9,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,7 +22,6 @@ import androidx.compose.ui.text.input.ImeAction
 import app.spanishreader.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.UpdateState
-import app.spanishreader.data.AiAction
 import app.spanishreader.data.DictEntry
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.LookupResult
@@ -61,14 +61,19 @@ import app.spanishreader.data.Sense
  * any word; tapping a lemma looks that word up; Back returns.
  * [selection] is "" when opened from the dictionary button.
  */
+/** The two offline views of a selection. */
+enum class LookupTab(val label: String) { Dictionary("Dictionary"), Parsing("Parsing") }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DictionarySheet(
     selection: String,
     vm: LibraryViewModel,
-    onAskAi: ((AiAction, String) -> Unit)?,
+    onAskAi: ((String) -> Unit)?,
     onDismiss: () -> Unit,
+    initialTab: LookupTab = LookupTab.Dictionary,
 ) {
+    var tab by remember(selection, initialTab) { mutableStateOf(initialTab) }
     // The words being shown; the last is on screen. Starts with the selection.
     val stack = remember(selection) {
         mutableStateListOf<String>().apply { if (selection.isNotBlank()) add(selection) }
@@ -114,6 +119,11 @@ fun DictionarySheet(
             if (stack.isEmpty() && dict != null) {
                 LaunchedEffect(Unit) { focus.requestFocus() }
             }
+            TabRow(selectedTabIndex = tab.ordinal) {
+                LookupTab.entries.forEach { t ->
+                    Tab(selected = t == tab, onClick = { tab = t }, text = { Text(t.label) })
+                }
+            }
             if (stack.size > 1) {
                 TextButton(onClick = { stack.removeAt(stack.lastIndex) }) { Text("← ${stack[stack.lastIndex - 1].take(24)}") }
             }
@@ -129,7 +139,7 @@ fun DictionarySheet(
                 } else if (stack.isEmpty()) {
                     Text(
                         "Type a word in any form (dijo, casas, dímelo) to see its dictionary form, " +
-                            "its parsing and its meanings. In the text, select a word and tap Look up.",
+                            "its parsing and its meanings. In the text, select a word and tap Dictionary or Parsing.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
@@ -137,16 +147,13 @@ fun DictionarySheet(
                     val results = rememberQuery(dict, query) { lookUpWords(dict, query) }
                     results?.forEachIndexed { i, r ->
                         if (i > 0) HorizontalDivider()
-                        WordResult(r, showWord = true, onLookup = { stack.add(it) })
+                        WordResult(r, tab, onLookup = { stack.add(it) })
                     }
                 }
             }
             val query = stack.lastOrNull()
             if (onAskAi != null && query != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onAskAi(AiAction.Parse, query) }) { Text("Parse with AI") }
-                    OutlinedButton(onClick = { onAskAi(AiAction.Translate, query) }) { Text("Translate with AI") }
-                }
+                OutlinedButton(onClick = { onAskAi(query) }) { Text("Ask AI: define, translate, explain") }
             }
             Text(
                 "Wiktionary, CC BY-SA. Parsing is worked out offline and can be wrong.",
@@ -180,7 +187,7 @@ private fun MissingDictionary(vm: LibraryViewModel) {
     LaunchedEffect(Unit) {
         if (vm.dictUpdate == UpdateState.Idle) vm.checkDictionary()
     }
-    Text("Look up uses an offline Spanish–English dictionary built from Wiktionary. It needs to be downloaded once.")
+    Text("Dictionary and Parsing use an offline Spanish–English dictionary built from Wiktionary. It needs to be downloaded once.")
     UpdateControls(
         state = vm.dictUpdate,
         what = "dictionary",
@@ -192,21 +199,22 @@ private fun MissingDictionary(vm: LibraryViewModel) {
 }
 
 @Composable
-private fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -> Unit) {
+private fun WordResult(r: LookupResult, tab: LookupTab, onLookup: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (showWord) {
-            Text(r.word, fontFamily = ReaderFont, style = MaterialTheme.typography.titleLarge)
-        }
+        Text(r.word, fontFamily = ReaderFont, style = MaterialTheme.typography.titleLarge)
         if (r.isEmpty) {
             Text(
-                "Not in the dictionary. Try Parse with AI, or select a shorter part of the word.",
+                "Not in the dictionary. Try Ask AI, or select a shorter part of the word.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@Column
         }
-        // Parsing first: every way to read the word, one line each.
-        ParsingBlock(r, onLookup)
-        // Then each entry once: a word that is its own lemma (casa) appears as a headword.
+        if (tab == LookupTab.Parsing) {
+            // Every way to read the word, one line each, with a short gloss for each lemma.
+            ParsingBlock(r, onLookup)
+            return@Column
+        }
+        // Dictionary: each entry once; a word that is its own lemma (casa) appears as a headword.
         val shown = HashSet<Pair<String, String>>()
         r.analyses.forEach { a ->
             a.entries.forEach { e ->
@@ -220,7 +228,13 @@ private fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) ->
 }
 
 /** One reading of the word: "decir · verb · preterite indicative, 3rd person singular". */
-private data class ParseLine(val lemma: String, val pos: String, val detail: String, val note: String?)
+private data class ParseLine(
+    val lemma: String,
+    val pos: String,
+    val detail: String,
+    val note: String?,
+    val gloss: String? = null,   // first sense of the lemma, as a reminder
+)
 
 private fun parseLines(r: LookupResult): List<ParseLine> {
     val lines = ArrayList<ParseLine>()
@@ -233,11 +247,12 @@ private fun parseLines(r: LookupResult): List<ParseLine> {
                 "+ " + cl.joinToString(" + ") { c -> CLITIC_LABELS[c]?.let { "$c ($it)" } ?: c }
             },
         ).joinToString("; ").ifEmpty { null }
-        details.forEach { d -> lines += ParseLine(a.lemma, a.pos, withGender(a.pos, d, gender), notes) }
+        val gloss = a.entries.firstOrNull { it.pos == a.pos }?.senses?.firstOrNull()?.gloss
+        details.forEach { d -> lines += ParseLine(a.lemma, a.pos, withGender(a.pos, d, gender), notes, gloss) }
     }
     r.headwords.forEach { h ->
         if (lines.none { it.lemma == h.word && it.pos == h.pos }) {
-            lines += ParseLine(h.word, h.pos, headwordParse(h), null)
+            lines += ParseLine(h.word, h.pos, headwordParse(h), null, h.senses.firstOrNull()?.gloss)
         }
     }
     return lines.distinct()
@@ -297,6 +312,7 @@ private fun ParsingBlock(r: LookupResult, onLookup: (String) -> Unit) {
                         l.note?.let {
                             withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append("  ($it)") }
                         }
+                        l.gloss?.let { append("\n“$it”") }
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,

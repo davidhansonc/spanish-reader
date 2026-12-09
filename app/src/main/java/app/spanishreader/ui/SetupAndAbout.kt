@@ -81,7 +81,7 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
             val dict = vm.dictionary
             if (dict == null) {
                 Text(
-                    "Look up (in the reader's selection menu) works without the internet once the " +
+                    "Dictionary and Parsing (in the reader's selection menu and the book icon) work without the internet once the " +
                         "dictionary is downloaded.",
                 )
             } else {

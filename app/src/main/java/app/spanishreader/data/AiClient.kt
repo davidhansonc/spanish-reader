@@ -9,10 +9,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** The AI tabs, in order. Parsing and the dictionary itself are offline (Dictionary.kt). */
 enum class AiAction(val label: String) {
-    Translate("Translate"),
-    Parse("Parse"),
     Define("Define"),
+    Translate("Translate"),
+    Explain("Explain"),
 }
 
 /** What the reader selected, plus enough of the text around it to read it in context. */
@@ -131,17 +132,16 @@ class AiClient(private val apiKey: String, private val model: String) {
             "Translate the selected Spanish into clear English as it is used in this paragraph. " +
                 "For a phrase or sentence, give a natural translation, then a more literal one if it differs noticeably. " +
                 "For a single word, give its meaning here in a few words."
-        AiAction.Parse ->
-            "Parse each word of the selection in order, one line per word: the form as written, then the lemma, " +
-                "part of speech and morphology (tense, mood, person and number for verbs; gender and number for nouns, " +
-                "adjectives and articles; what each clitic pronoun refers to). Choose the parsing that fits this " +
-                "paragraph and note archaic or regional forms (vos, -ades/-edes, enclitics like 'díjole') briefly. " +
-                "If the selection has more than 15 words, parse only the first 15 and say so."
         AiAction.Define ->
             "For each distinct content word in the selection, give the lemma, a concise dictionary definition in the " +
                 "manner of the RAE's Diccionario (main senses, briefly), and say which sense applies here, noting " +
                 "senses that are archaic or have shifted since the text was written. Skip articles and common " +
                 "prepositions unless they are the whole selection. One short paragraph per lemma."
+        AiAction.Explain ->
+            "Explain the selection to a reader of this book: what it means in this paragraph and why it is said " +
+                "this way. Unpack hard constructions (word order, ellipsis, archaic grammar, clitics), idioms and " +
+                "set phrases, irony or wordplay, and any historical, literary or cultural references. Keep it " +
+                "to what helps understanding, a few short paragraphs at most."
     }
 
     companion object {
