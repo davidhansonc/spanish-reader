@@ -2,6 +2,8 @@ package app.spanishreader.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
@@ -13,7 +15,8 @@ import app.spanishreader.data.AiAction
 
 /**
  * Replaces the standard text-selection menu in the reader with
- * Look up (offline dictionary) / Translate / Parse / Define / Copy / Select all.
+ * Look up (offline dictionary) / Translate / Parse / Define / Copy / Select all,
+ * followed by the other apps' text actions the standard menu shows (Google Translate, ...).
  *
  * Compose doesn't hand the selected text to a custom toolbar, so for these
  * actions we trigger Copy and read the text back from the clipboard.
@@ -58,6 +61,25 @@ class ReaderTextToolbar(
         actionMode = null
     }
 
+    /** Apps that take selected text (ACTION_PROCESS_TEXT), as the standard menu lists them. */
+    private val textApps: List<ResolveInfo> by lazy {
+        val pm = view.context.packageManager
+        val probe = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        @Suppress("DEPRECATION")
+        pm.queryIntentActivities(probe, 0)
+            .filter { it.activityInfo.exported && it.activityInfo.packageName != view.context.packageName }
+            .sortedBy { it.loadLabel(pm).toString() }
+    }
+
+    private fun sendToApp(app: ResolveInfo, text: String) {
+        val intent = Intent(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .setClassName(app.activityInfo.packageName, app.activityInfo.name)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        runCatching { view.context.startActivity(intent) }
+    }
+
     private fun clipboardText(): String {
         val cm = view.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         return cm.primaryClip?.takeIf { it.itemCount > 0 }
@@ -83,6 +105,12 @@ class ReaderTextToolbar(
                 menu.add(Menu.NONE, ID_COPY, 10, android.R.string.copy)
             }
             if (onSelectAll != null) menu.add(Menu.NONE, ID_SELECT_ALL, 11, android.R.string.selectAll)
+            if (onCopy != null) {
+                val pm = view.context.packageManager
+                textApps.forEachIndexed { i, app ->
+                    menu.add(Menu.NONE, ID_APPS + i, 20 + i, app.loadLabel(pm))
+                }
+            }
         }
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
@@ -96,6 +124,11 @@ class ReaderTextToolbar(
                 ID_SELECT_ALL -> {
                     onSelectAll?.invoke()
                     return true      // keep the menu open on the larger selection
+                }
+                in ID_APPS until ID_APPS + textApps.size -> {
+                    onCopy?.invoke()
+                    val text = clipboardText().trim()
+                    if (text.isNotEmpty()) sendToApp(textApps[id - ID_APPS], text)
                 }
                 else -> {
                     val action = AiAction.entries.getOrNull(id) ?: return false
@@ -122,5 +155,6 @@ class ReaderTextToolbar(
         const val ID_LOOKUP = 99
         const val ID_COPY = 100
         const val ID_SELECT_ALL = 101
+        const val ID_APPS = 200
     }
 }

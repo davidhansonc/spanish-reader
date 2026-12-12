@@ -67,7 +67,8 @@ resize it (far down closes). It needs `dictionary.db`, downloaded once (about 14
 panel itself or from About.
 
 Select text for **Look up** (opens the panel with the selection), **Translate**, **Parse** or
-**Define**; the panel's buttons also hand the word to the AI.
+**Define**; the panel's buttons also hand the word to the AI. Other apps' text actions
+(Google Translate and the like) follow in the menu, as in the standard selection menu.
 
 Translate, Parse and Define call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
