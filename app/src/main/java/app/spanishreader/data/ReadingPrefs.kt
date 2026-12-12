@@ -19,6 +19,11 @@ class ReadingPrefs(context: Context) {
         get() = prefs.getLong("dictionary_version", 0L)
         set(v) = prefs.edit().putLong("dictionary_version", v).apply()
 
+    /** The Reference panel's height, as a share of the screen (dragged by its handle). */
+    var referenceHeight: Float
+        get() = prefs.getFloat("reference_height", 0.45f)
+        set(v) = prefs.edit().putFloat("reference_height", v.coerceIn(0.25f, 1f)).apply()
+
     data class Position(val n: Int)
     data class LastRead(val workKey: String, val chapterRef: String?, val label: String)
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.spanishreader.data.AiSettings
+import app.spanishreader.data.BookmarkStore
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.KeysBackup
 import app.spanishreader.data.Library
@@ -44,6 +45,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val ai = AiSettings(app)
     val installer = LibraryInstaller(app) { ai.githubToken }
     val keysBackup = KeysBackup(app, ai)
+    val bookmarks = BookmarkStore(app, ai)
 
     var state: LibraryState by mutableStateOf(LibraryState.Loading)
         private set

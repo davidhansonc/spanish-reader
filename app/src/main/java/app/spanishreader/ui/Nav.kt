@@ -1,6 +1,7 @@
 package app.spanishreader.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,6 +28,8 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                     else nav.navigate("chapters/${work.id}")
                 },
                 onContinue = { nav.navigate("reader/$it") },
+                bookmarks = vm.bookmarks,
+                onBookmark = { id, n -> nav.navigate("reader/$id?n=$n") },
                 onAbout = { nav.navigate("about") },
                 onSettings = { nav.navigate("settings") },
             )
@@ -60,27 +63,34 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 onChapter = { nav.navigate("reader/$it") },
             )
         }
-        composable("reader/{chapterId}", idArg("chapterId")) { entry ->
+        composable(
+            "reader/{chapterId}?n={n}",
+            idArg("chapterId") + navArgument("n") { type = NavType.IntType; defaultValue = 0 },
+        ) { entry ->
             ReaderScreen(
                 library = library,
                 prefs = vm.prefs,
                 ai = vm.ai,
                 vm = vm,
                 chapterId = entry.arguments!!.getLong("chapterId"),
+                jumpN = entry.arguments!!.getInt("n"),
                 onBack = { nav.popBackStack() },
                 onOpenSettings = { nav.navigate("settings") },
                 onGoToChapter = { id ->
                     // Replace the current reader rather than stacking chapters.
                     nav.navigate("reader/$id") {
-                        popUpTo("reader/{chapterId}") { inclusive = true }
+                        popUpTo("reader/{chapterId}?n={n}") { inclusive = true }
                     }
                 },
             )
         }
         composable("settings") {
+            // A token may have been added or restored: try the bookmarks sync now.
+            DisposableEffect(Unit) { onDispose { vm.bookmarks.syncSoon() } }
             SettingsScreen(
                 ai = vm.ai,
                 backup = vm.keysBackup,
+                bookmarkSyncError = vm.bookmarks.syncError,
                 onBack = { nav.popBackStack() },
             )
         }

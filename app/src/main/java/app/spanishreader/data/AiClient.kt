@@ -37,7 +37,7 @@ class AiSettings(context: Context) {
 
     val hasKey: Boolean get() = apiKey.isNotBlank()
 
-    /** GitHub token (read-only, Contents) for downloading the library from a private repository. */
+    /** GitHub token (Contents) for downloading the library from a private repository and syncing bookmarks. */
     var githubToken: String
         get() = prefs.getString("github_token", "") ?: ""
         set(v) = prefs.edit().putString("github_token", v.trim()).apply()

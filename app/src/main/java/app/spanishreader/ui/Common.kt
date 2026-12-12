@@ -22,6 +22,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
@@ -42,9 +49,11 @@ fun ScreenScaffold(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
                 title = {
@@ -89,3 +98,46 @@ fun foldForSearch(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFD)
         .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
         .lowercase()
+
+/** The Greek reader's (and Greek Bible app's) bookmark shape; [filled] = this place is bookmarked. */
+fun bookmarkIcon(filled: Boolean): ImageVector =
+    ImageVector.Builder(
+        name = if (filled) "BookmarkOn" else "BookmarkOff",
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = if (filled) SolidColor(Color.Black) else null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(6.5f, 3.5f)
+            horizontalLineToRelative(11f)
+            verticalLineToRelative(17f)
+            lineToRelative(-5.5f, -4f)
+            lineToRelative(-5.5f, 4f)
+            close()
+        }
+    }.build()
+
+private val bookmarkOn by lazy { bookmarkIcon(true) }
+private val bookmarkOff by lazy { bookmarkIcon(false) }
+fun bookmarkVector(filled: Boolean) = if (filled) bookmarkOn else bookmarkOff
+
+/** Open book, the Reference icon of the Greek reader and Greek Bible app (the reading screen's top bar). */
+val bookVector: ImageVector by lazy {
+    ImageVector.Builder(name = "Book", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineJoin = StrokeJoin.Round, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 6.5f)
+            curveTo(10f, 5f, 7f, 4.5f, 3.5f, 5f)
+            verticalLineToRelative(13.5f)
+            curveTo(7f, 18f, 10f, 18.5f, 12f, 20f)
+            curveTo(14f, 18.5f, 17f, 18f, 20.5f, 18.5f)
+            verticalLineTo(5f)
+            curveTo(17f, 4.5f, 14f, 5f, 12f, 6.5f)
+            close()
+            moveTo(12f, 6.5f)
+            verticalLineTo(20f)
+        }
+    }.build()
+}
