@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,7 +29,22 @@ jobs:
           ./gradlew assembleDebug \
             -PlibraryManifestUrl="https://github.com/${{ github.repository }}/releases/download/library/manifest.json"
 
+      # The newest build is kept on the "app" release, since artifact storage is limited.
+      - name: Publish to the "app" release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk spanish-reader.apk
+          if ! gh release view app >/dev/null 2>&1; then
+            gh release create app --title "App (latest build)" --latest=false --target "${{ github.sha }}" \
+              --notes "Newest app build. Replaced by every build."
+          fi
+          gh release upload app spanish-reader.apk --clobber
+
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # a full artifact quota must not fail the build
         with:
+          retention-days: 1
           name: app-debug
           path: app/build/outputs/apk/debug/*.apk
