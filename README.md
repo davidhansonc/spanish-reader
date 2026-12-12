@@ -51,19 +51,23 @@ dev build. The full database is meant to be downloaded by the app instead.
 | `meta` | `built_at, schema_version, corpus_versions` |
 
 Row ids change on every rebuild. Anything saved in the app (reading position,
-last chapter) is keyed by work key `gutenberg:<pg_id>` + chapter ref +
+last chapter, bookmarks) is keyed by work key `gutenberg:<pg_id>` + chapter ref +
 paragraph number `n`. Chapter refs are the chapter's position in the work ("1", "2", ...),
 so a change to how a book is split can move saved positions.
 
-## Selection tools
+## Reference panel and selection tools
 
-Select text in the reader for **Look up**, **Translate**, **Parse** or **Define**.
+The book icon in the reader's top bar opens the **Reference** panel, as in the Greek reader.
+It works offline, with no AI: for each word it shows the lemma and the grammatical form
+(*dijo* → *decir*, preterite, 3rd person singular; *dímelo* → *di* + *me* + *lo*; old
+spellings like *dixo* or *fué* through their modern form) and the Wiktionary entry. While
+it is open, tap any word in the text to look it up, or type a word in its box. Tap a lemma
+to look it up (← goes back). The panel sits over the bottom of the text; drag its handle to
+resize it (far down closes). It needs `dictionary.db`, downloaded once (about 14 MB) from the
+panel itself or from About.
 
-**Look up** works offline, with no AI: for each selected word it shows the lemma and the
-grammatical form (*dijo* → *decir*, preterite, 3rd person singular; *dímelo* → *di* + *me* +
-*lo*; old spellings like *dixo* or *fué* through their modern form) and the Wiktionary
-entry. It needs `dictionary.db`, downloaded once (about 14 MB) from the sheet itself or
-from About. Tap a lemma to look it up; the sheet's buttons hand the selection to the AI.
+Select text for **Look up** (opens the panel with the selection), **Translate**, **Parse** or
+**Define**; the panel's buttons also hand the word to the AI.
 
 Translate, Parse and Define call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
@@ -82,9 +86,19 @@ the forms Wiktionary lists. The Build dictionary workflow publishes it monthly t
 
 The app reads `libraryManifestUrl` from `gradle.properties` (CI passes this repository's
 own release URL). While the repository is private, enter a GitHub token in the app
-(on the first-run screen or in Settings → Library downloads): a fine-grained token
-limited to this repository with read-only Contents access. The app then fetches the
+(on the first-run screen or in Settings → GitHub): a fine-grained token limited to this
+repository with Contents access (read-only is enough for downloads; read and write also
+syncs bookmarks). The app then fetches the
 release files through the GitHub API. A public repository needs no token.
+
+## Bookmarks
+
+The bookmark icon in the reader's top bar marks the paragraph at the top of the screen (tap
+again to remove; Undo on the snackbar). Bookmarks are listed on the home screen; tap one to
+open the book there, × to remove it. They are kept on the phone and, with a GitHub token that
+has Contents: read and write on this repository, in `bookmarks.json` at the top of the repo
+(one bookmark per line; each change is a commit marked `[skip ci]`), so a new install gets
+them back. A newer copy in the repo replaces the phone's when the phone has nothing unsaved.
 
 ## Keys backup file
 

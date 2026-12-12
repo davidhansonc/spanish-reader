@@ -48,6 +48,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     ai: AiSettings,
     backup: KeysBackup,
+    bookmarkSyncError: String? = null,
     onBack: () -> Unit,
 ) {
     var apiKeyText by remember { mutableStateOf(ai.apiKey) }
@@ -147,8 +148,11 @@ fun SettingsScreen(
             )
 
             HorizontalDivider()
-            Text("Library downloads", style = MaterialTheme.typography.titleMedium)
+            Text("GitHub", style = MaterialTheme.typography.titleMedium)
             key(restored) { GitHubTokenField(ai, onChange = backup::updateLater) }
+            if (ai.githubToken.isNotBlank() && bookmarkSyncError != null) {
+                Text("Bookmarks sync: $bookmarkSyncError", color = MaterialTheme.colorScheme.error)
+            }
 
             HorizontalDivider()
             Text("Backup file", style = MaterialTheme.typography.titleMedium)
@@ -172,7 +176,7 @@ fun GitHubTokenField(ai: AiSettings, onChange: () -> Unit = {}) {
         OutlinedTextField(
             value = token,
             onValueChange = { token = it.trim(); ai.githubToken = token; onChange() },
-            label = { Text("GitHub token (private repository)") },
+            label = { Text("GitHub token") },
             placeholder = { Text("github_pat_…") },
             singleLine = true,
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
@@ -181,9 +185,11 @@ fun GitHubTokenField(ai: AiSettings, onChange: () -> Unit = {}) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Needed only while the repository is private. On GitHub: Settings → Developer settings → " +
-                "Fine-grained tokens, limit it to the spanish-reader repository with read-only Contents access. " +
-                "Stored only on this device and not included in backups.",
+            "Downloads the library while the repository is private, and keeps your bookmarks in bookmarks.json " +
+                "in the repository (each change is a commit marked [skip ci]), so a new install gets them back. " +
+                "On GitHub: Settings → Developer settings → Fine-grained tokens, limit it to the spanish-reader " +
+                "repository with Contents: read and write (read-only is enough for downloads, but bookmarks then " +
+                "stay on this device). Stored only on this device and not included in backups.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
