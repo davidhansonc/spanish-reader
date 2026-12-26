@@ -24,6 +24,11 @@ class ReadingPrefs(context: Context) {
         get() = prefs.getFloat("reference_height", 0.45f)
         set(v) = prefs.edit().putFloat("reference_height", v.coerceIn(0.25f, 1f)).apply()
 
+    /** Tap a word in the text for a card with its meaning and parsing. */
+    var tapWords: Boolean
+        get() = prefs.getBoolean("tap_words", true)
+        set(v) = prefs.edit().putBoolean("tap_words", v).apply()
+
     data class Position(val n: Int)
     data class LastRead(val workKey: String, val chapterRef: String?, val label: String)
 

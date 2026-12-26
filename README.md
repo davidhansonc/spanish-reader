@@ -66,6 +66,12 @@ to look it up (← goes back). The panel sits over the bottom of the text; drag 
 resize it (far down closes). It needs `dictionary.db`, downloaded once (about 14 MB) from the
 panel itself or from About.
 
+Tap a word in the text for a small card with its meaning and its parsing in that place
+(`data/TapGloss.kt` picks the reading from the words around it, and says "possibly" when it
+is a close call). Tap the card for the full entry in the Reference panel; tap the word again
+or anywhere else to close it. Settings turns the card off. To give another screen the same,
+put its text in a `WordTapArea` with `TapText` (`ui/WordTap.kt`).
+
 Select text for **Look up** (opens the panel with the selection), **Translate**, **Parse** or
 **Define**; the panel's buttons also hand the word to the AI. Other apps' text actions
 (Google Translate and the like) follow in the menu, as in the standard selection menu.
