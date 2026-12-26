@@ -13,6 +13,7 @@ import app.spanishreader.data.KeysBackup
 import app.spanishreader.data.Library
 import app.spanishreader.data.LibraryInstaller
 import app.spanishreader.data.LibraryManifest
+import app.spanishreader.data.NewsStore
 import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val installer = LibraryInstaller(app) { ai.githubToken }
     val keysBackup = KeysBackup(app, ai)
     val bookmarks = BookmarkStore(app, ai)
+    val news = NewsStore.get(app)
 
     var state: LibraryState by mutableStateOf(LibraryState.Loading)
         private set
@@ -67,6 +69,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { load() }
         viewModelScope.launch { openDictionary() }
+        news.start()
+        NewsStore.scheduleDaily(app)
     }
 
     private suspend fun load() {

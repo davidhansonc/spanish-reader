@@ -92,6 +92,15 @@ repository with Contents access (read-only is enough for downloads; read and wri
 syncs bookmarks). The app then fetches the
 release files through the GitHub API. A public repository needs no token.
 
+## News
+
+The News entry on the home screen lists recent articles in Spanish by day, from four sites whose
+feeds carry whole articles under Creative Commons licenses: Pressenza, The Conversation, Global
+Voices and Agencia SINC (`NEWS_SOURCES` in `data/NewsFeed.kt`; add a site there). Articles open
+in the reader's type with the Reference panel and the selection tools. The phone fetches the
+feeds itself, every morning around 6 and when the app is opened with news over 6 hours old, and
+keeps the latest 40 articles of each site for reading offline. No GitHub token is needed.
+
 ## Bookmarks
 
 The bookmark icon in the reader's top bar marks the paragraph at the top of the screen (tap
