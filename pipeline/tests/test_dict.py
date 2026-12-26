@@ -10,6 +10,7 @@ sys.path.insert(0, str(HERE.parent))
 
 import build_dict  # noqa: E402
 import dict_lookup  # noqa: E402
+import english_index as E  # noqa: E402
 import es_morph as M  # noqa: E402
 
 FIXTURES = HERE / "fixtures" / "dict"
@@ -72,6 +73,29 @@ class MorphTest(unittest.TestCase):
         self.assertIn(("digamos", ["se", "lo"]), M.split_clitics("digámoselo"))
 
 
+class EnglishIndexTest(unittest.TestCase):
+    def words(self, gloss, pos="n"):
+        return [w for w, _ in E.translations(gloss, pos)]
+
+    def test_translations(self):
+        self.assertEqual(self.words("home, house (where one lives)"), ["home", "house"])
+        self.assertEqual(self.words("to talk; to speak up; to chat", "v"), ["talk", "chat"])
+        self.assertEqual(self.words("and", "conj"), ["and"])
+        self.assertEqual(self.words("to be", "v"), ["be"])
+
+    def test_explanations_are_not_translations(self):
+        self.assertEqual(self.words("a drink of ground maize, water and sugar"), [])
+        self.assertEqual(self.words("of, from or relating to London", "adj"), [])
+        self.assertEqual(self.words('obsolete spelling of "dijo"'), [])
+
+    def test_regular_forms(self):
+        self.assertEqual(E.regular_forms("city", "n"), {"cities"})
+        self.assertEqual(E.regular_forms("run", "v"), {"runs", "runned", "running"})
+        self.assertEqual(E.regular_forms("cry", "v"), {"cries", "cried", "crying"})
+        self.assertEqual(E.regular_forms("make", "v"), {"makes", "maked", "making"})
+        self.assertEqual(E.regular_forms("big", "adj"), {"bigger", "biggest"})
+
+
 class BuildAndLookupTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -125,6 +149,20 @@ class BuildAndLookupTest(unittest.TestCase):
         a = self.look("hablastes")["analyses"]
         self.assertEqual(a[0]["lemma"], "hablar")
         self.assertIn("preterite, 2nd person plural", a[0]["tags"])
+
+    def english(self, word):
+        return [(r["word"], r["pos"]) for r in E.search(self.con, word)]
+
+    def test_english_to_spanish(self):
+        self.assertEqual(self.english("house"), [("casa", "n")])
+        self.assertEqual(self.english("Marry"), [("casar", "v")])
+        self.assertIn(("hidalgo", "adj"), self.english("noble"))
+        self.assertEqual(self.english("xyzzy"), [])
+
+    def test_english_forms_lead_to_the_word(self):
+        self.assertEqual(self.english("houses"), [("casa", "n")])
+        self.assertEqual(self.english("said"), [("decir", "v")])
+        self.assertIn(("ir", "v"), self.english("went"))
 
     def test_unknown_word(self):
         r = self.look("xyzzy")

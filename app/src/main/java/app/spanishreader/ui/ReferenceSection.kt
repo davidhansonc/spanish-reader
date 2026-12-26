@@ -90,16 +90,16 @@ fun ReferenceScreen(vm: LibraryViewModel, onBack: () -> Unit) {
             val suggestions = rememberQuery(dict, typed) {
                 if (typed.isBlank() || dict == null) emptyList() else dict.suggest(typed)
             }.orEmpty()
-            if (typed.isNotBlank() && typed.trim() != query && suggestions.isNotEmpty()) {
+            val english = rememberQuery(dict, typed) {
+                if (typed.isBlank() || dict == null) emptyList() else dict.suggestEnglish(typed)
+            }.orEmpty()
+            if (typed.isNotBlank() && typed.trim() != query && (suggestions.isNotEmpty() || english.isNotEmpty())) {
+                // The English word typed in full comes first; others follow the Spanish ones.
+                val (whole, longer) = english.partition { it.equals(typed.trim(), ignoreCase = true) }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    suggestions.forEach { w ->
-                        Text(
-                            w,
-                            fontFamily = ReaderFont,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.fillMaxWidth().clickable { open(w) }.padding(vertical = 12.dp),
-                        )
-                    }
+                    whole.forEach { SuggestionRow(it, english = true) { open(it) } }
+                    suggestions.forEach { SuggestionRow(it, english = false) { open(it) } }
+                    longer.forEach { SuggestionRow(it, english = true) { open(it) } }
                 }
             } else {
                 if (visited.size > 1) {
@@ -107,10 +107,27 @@ fun ReferenceScreen(vm: LibraryViewModel, onBack: () -> Unit) {
                         Text("← ${visited[visited.lastIndex - 1].take(24)}")
                     }
                 }
-                ReferenceBody(dict, vm, query, onLookup = ::open, modifier = Modifier.weight(1f)) { SourceList(dict) }
+                ReferenceBody(dict, vm, query, onLookup = ::open, modifier = Modifier.weight(1f), maybeEnglish = true) { SourceList(dict) }
             }
         }
     }
+}
+
+@Composable
+private fun SuggestionRow(word: String, english: Boolean, onClick: () -> Unit) {
+    Text(
+        buildAnnotatedString {
+            append(word)
+            if (english) {
+                withStyle(
+                    MaterialTheme.typography.labelMedium.toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                ) { append("   English") }
+            }
+        },
+        fontFamily = ReaderFont,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+    )
 }
 
 /** What there is to look in, shown before a word is chosen. */
@@ -120,7 +137,7 @@ private fun SourceList(dict: Dictionary?) {
     val sources = dict?.let { d -> rememberQuery(d) { d.sources } }.orEmpty()
     Column {
         SectionTitle("On this phone")
-        SourceRow("Wiktionary", "Spanish to English, with every form of each word")
+        SourceRow("Wiktionary", "Spanish to English, with every form of each word, and English to Spanish")
         sources.forEach { s ->
             val kind = if (s.kind == "thesaurus") "Thesaurus" else "Definitions in Spanish"
             SourceRow(s.name, "$kind, ${"%,d".format(s.entries)} entries") { context.openWeb(s.url) }
@@ -172,6 +189,8 @@ fun ReferenceBody(
     modifier: Modifier = Modifier,
     /** The reading the tap card gave [query]: marked "here" in the English tab, which then opens first. */
     here: Reading? = null,
+    /** [query] was typed, so a word that is Spanish may be meant as English (red, once): say what it is in Spanish too. */
+    maybeEnglish: Boolean = false,
     whenBlank: @Composable () -> Unit,
 ) {
     var tab by remember {
@@ -204,7 +223,7 @@ fun ReferenceBody(
                 when {
                     dict == null -> MissingDictionary(vm)
                     query.isBlank() -> whenBlank()
-                    else -> FoundWords(dict, vm, translation?.spanish ?: query, tab, onLookup, here)
+                    else -> FoundWords(dict, vm, translation?.spanish ?: query, tab, onLookup, here, query.trim(), maybeEnglish)
                 }
             }
         }
@@ -219,11 +238,17 @@ private fun FoundWords(
     tab: ReferenceTab,
     onLookup: (String) -> Unit,
     here: Reading?,
+    /** What was asked for, looked up as an English word if it is one word. */
+    asked: String,
+    maybeEnglish: Boolean,
 ) {
     val hasSources = rememberQuery(dict) { dict.sources.isNotEmpty() } ?: return
     if (!hasSources && tab in listOf(ReferenceTab.Spanish, ReferenceTab.Academy, ReferenceTab.Thesaurus)) {
         return OldDictionary(vm)
     }
+    val english = rememberQuery(dict, asked) {
+        if (asked.any { it.isWhitespace() }) emptyList() else dict.english(asked)
+    } ?: return
     val found = rememberQuery(dict, query) {
         val phrase = query.trim()
         val whole = if (phrase.any { it.isWhitespace() }) dict.articlesFor(phrase) else emptyList()
@@ -234,6 +259,17 @@ private fun FoundWords(
     if (found == null) {
         Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator() }
         return
+    }
+    if (found.all { it.result.isEmpty && it.articles.isEmpty() }) {
+        // Not Spanish: every tab gives the Spanish words for it.
+        if (english.isNotEmpty()) {
+            EnglishMatches(asked, english, onLookup)
+            SourceNote("Wiktionary, CC BY-SA. Tap a word for its entries.")
+            return
+        }
+        if (asked.none { it.isWhitespace() } && !rememberHasEnglish(dict)) EnglishNeedsUpdate(vm)
+    } else if (maybeEnglish && english.isNotEmpty()) {
+        EnglishCard(asked, english, onLookup)
     }
     // The English dictionary has no phrases of its own, so there only the words are shown.
     val shown = if (tab == ReferenceTab.English) found.filter { !it.result.isEmpty || it.articles.isEmpty() } else found
@@ -250,7 +286,7 @@ private fun FoundWords(
             ReferenceTab.Online -> OnlineLinks(f)
         }
     }
-    Text(
+    SourceNote(
         when (tab) {
             ReferenceTab.English -> "Wiktionary, CC BY-SA. Parsing is worked out offline and can be wrong."
             ReferenceTab.Spanish -> "Wikcionario, CC BY-SA."
@@ -259,6 +295,16 @@ private fun FoundWords(
             ReferenceTab.Thesaurus -> "OpenThesaurus-es (LGPL), Spanish WordNet (CC BY), Wikcionario and Wiktionary (CC BY-SA)."
             ReferenceTab.Online -> "These open in your browser."
         },
+    )
+}
+
+@Composable
+private fun rememberHasEnglish(dict: Dictionary): Boolean = rememberQuery(dict) { dict.hasEnglish } ?: true
+
+@Composable
+private fun SourceNote(text: String) {
+    Text(
+        text,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

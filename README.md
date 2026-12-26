@@ -86,7 +86,7 @@ Translate, Simplify, Parse and Define call the Anthropic Messages API with your 
 ## Reference section
 
 **Reference** on the home screen (in the list, or the book icon in the top bar) opens the dictionaries and thesauruses
-on a screen of their own: type a word (suggestions appear as you type), and tap any synonym or
+on a screen of their own: type a Spanish or English word (suggestions appear as you type), and tap any synonym or
 lemma to go on to it; Back returns. The reader's panel has the same tabs:
 
 | tab | source |
@@ -101,6 +101,10 @@ Look up more than one word, in Spanish or English, and **Google Translate**'s tr
 every tab (for English, the words under it are those of the Spanish translation). It tells the language by itself; a button
 turns the direction round. It uses the Cloud Translation API with your own Google Cloud key (Settings; Google's
 free allowance is 500,000 characters a month). Without a key, a button opens the phrase in Google Translate.
+
+Type an **English** word (house, went) to get the Spanish words for it, the most usual first; tap one for its
+entries. This works offline, from Wiktionary's definitions. A typed word that is Spanish too (red, once) shows its Spanish entries, with
+a card above them for the English word. `pipeline/english_index.py` makes the tables for it when the dictionary is built.
 
 All but Online and Google Translate work offline. An inflected word is looked up under its lemma. They are part of
 `dictionary.db` (about 30 MB to download): `pipeline/fetch_reference.py` downloads pinned versions of
