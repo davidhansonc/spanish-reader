@@ -75,7 +75,7 @@ Translate, Parse and Define call the Anthropic Messages API with your own API ke
 
 ## Reference section
 
-**Reference** on the home screen (and the book icon there) opens the dictionaries and thesauruses
+**Reference** on the home screen (in the list, or the book icon in the top bar) opens the dictionaries and thesauruses
 on a screen of their own: type a word (suggestions appear as you type), and tap any synonym or
 lemma to go on to it; Back returns. The reader's panel has the same tabs:
 
@@ -111,6 +111,15 @@ own release URL). While the repository is private, enter a GitHub token in the a
 repository with Contents access (read-only is enough for downloads; read and write also
 syncs bookmarks). The app then fetches the
 release files through the GitHub API. A public repository needs no token.
+
+## News
+
+The News entry on the home screen lists recent articles in Spanish by day, from four sites whose
+feeds carry whole articles under Creative Commons licenses: Pressenza, The Conversation, Global
+Voices and Agencia SINC (`NEWS_SOURCES` in `data/NewsFeed.kt`; add a site there). Articles open
+in the reader's type with the Reference panel and the selection tools. The phone fetches the
+feeds itself, every morning around 6 and when the app is opened with news over 6 hours old, and
+keeps the latest 40 articles of each site for reading offline. No GitHub token is needed.
 
 ## Bookmarks
 

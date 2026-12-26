@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import app.spanishreader.data.Bookmark
 import app.spanishreader.data.BookmarkStore
 import app.spanishreader.data.Library
+import app.spanishreader.data.NewsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +57,8 @@ fun AuthorsScreen(
     library: Library,
     prefs: ReadingPrefs,
     onAuthor: (Long) -> Unit,
+    news: NewsStore,
+    onNews: () -> Unit,
     onLearners: () -> Unit,
     onWork: (Work) -> Unit,
     onContinue: (Long) -> Unit,
@@ -192,6 +195,17 @@ fun AuthorsScreen(
                     item(key = "bm-end") { HorizontalDivider(Modifier.padding(top = 4.dp)) }
                 }
                 if (filter.isEmpty()) {
+                    item(key = "news") {
+                        val unread = news.articles.count { it.link !in news.read }
+                        ListItem(
+                            headlineContent = { Text("News") },
+                            supportingContent = {
+                                Text("Articles in Spanish, updated daily" + if (unread > 0) " · $unread unread" else "")
+                            },
+                            modifier = Modifier.clickable { onNews() },
+                        )
+                        HorizontalDivider()
+                    }
                     item(key = "reference") {
                         ListItem(
                             headlineContent = { Text("Reference") },
