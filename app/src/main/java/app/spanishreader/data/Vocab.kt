@@ -130,9 +130,10 @@ class Vocab private constructor(private val words: List<VocabWord>, private val 
             return InSentence(head + word + clean(text.substring(end, b)) + after, head.length, head.length + word.length)
         }
 
-        // A stop, with any closing quotes, then a space and what can start a sentence. Not after D., Sr., Vd. and the like.
+        // A stop, with any closing quotes, then a space and a capital, perhaps after an opening mark
+        // ("—¿Quién? —dijo él" goes on). Not after D., Sr., Vd. and the like.
         private val SENTENCE_END = Regex(
-            "(?<!\\b(?:\\p{Lu}|[DS]ra?|[DS]res?|Vds?|Vmd?|Ud|Uds|Dña|Dn|Sto|Sta|Excmo|Ilmo|cap|pág|etc))[.!?…]+[»”\"’)]*\\s+(?=[\\p{Lu}¿¡«“\"—–-])",
+            "(?<!\\b(?:\\p{Lu}|[DS]ra?|[DS]res?|Vds?|Vmd?|Ud|Uds|Dña|Dn|Sto|Sta|Excmo|Ilmo|cap|pág|etc))[.!?…]+[»”\"’)]*\\s+(?=[\\s¿¡«“\"'(—–-]*\\p{Lu})",
         )
 
         /** The first word starting at or after [i], but not past [limit]. */

@@ -45,7 +45,7 @@ class AnkiCardsTest {
     }
 
     @Test fun frontsTellFormsFromDictionaryForms() {
-        val at = InSentence("—¿Qué? —dijo <él>.", 9, 13)
+        val at = InSentence("—¿Qué? —dijo <él>.", 8, 12)
         val link = PlaceLink("gutenberg:2000", "2", 5)
         val form = AnkiCards.form("dijo", at, "he said", "verb, preterite of decir", "Cervantes, Quijote", link)
         val lemma = AnkiCards.lemma("Decir", "to say", "verb", "Cervantes, Quijote", link)

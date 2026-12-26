@@ -198,7 +198,7 @@ fun ReaderScreen(
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
-            ctx.chapter.fullLabel.takeIf { ctx.work.chapterCount > 1 },
+            ctx.chapter.labelIn(ctx.work).takeIf { ctx.work.chapterCount > 1 },
         ).joinToString(", ")
         fun tell(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
         fun toAnki(text: String) {

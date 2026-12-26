@@ -28,13 +28,19 @@ object CardText {
         val main = senses.filter { it.qualifier == null || ASIDE.none { a -> a in it.qualifier.lowercase(Locale.ROOT) } }
             .ifEmpty { senses }
         val out = ArrayList<String>()
-        for (g in main.map { it.gloss.trim().trimEnd('.', ';') }.distinct()) {
+        for (g in main.map { brief(it.gloss) }.distinct()) {
             if (out.isNotEmpty() && out.sumOf { it.length + 2 } + g.length > MAX) break
             out += g
             if (out.size == 3) break
         }
         return out.joinToString("; ").ifEmpty { null }
     }
+
+    /** Without the long explanations in brackets: "cow (adult female of the species Bos taurus)" is cow. */
+    private fun brief(gloss: String): String =
+        gloss.replace(LONG_ASIDE, "").trim().ifEmpty { gloss.trim() }.trimEnd('.', ';')
+
+    private val LONG_ASIDE = Regex("\\s*\\([^()]{30,}\\)")
 
     private val ASIDE = listOf(
         "archaic", "obsolete", "dated", "slang", "vulgar", "colloquial", "regional", "historical",

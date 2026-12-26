@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +33,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -71,7 +70,6 @@ import app.spanishreader.data.Sense
  * bottom of the text without blocking it: tapping a word in the text looks that word up, and a word can be
  * typed. Tapping a lemma looks it up (← returns). Drag the handle to resize (far down closes); Back closes.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReferencePanel(
     query: String,
@@ -160,7 +158,7 @@ fun ReferencePanel(
                     }
                 }
                 if (stack.last().isNotBlank()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val word = stack.last().trim()
                         if (onAnki != null && dict != null && word.all { it.isLetter() }) {
                             OutlinedButton(onClick = { onAnki(word) }) { Text("+ Anki") }

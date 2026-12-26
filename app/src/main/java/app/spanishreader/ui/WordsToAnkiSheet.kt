@@ -123,7 +123,7 @@ fun WordsToAnkiSheet(
     fun sourceOf(p: WordPick) = listOfNotNull(
         ctx.authorName.takeIf { it.isNotEmpty() },
         ctx.work.displayTitle,
-        p.first.chapter.fullLabel.takeIf { ctx.work.chapterCount > 1 },
+        p.first.chapter.labelIn(ctx.work).takeIf { ctx.work.chapterCount > 1 },
     ).joinToString(", ")
 
     fun translate() {
@@ -226,16 +226,6 @@ fun WordsToAnkiSheet(
                     }
                     val blank = if (filter.forms && hasAi) new.count { translations[it.front]?.isBlank() == true } else 0
                     if (blank > 0) Note("$blank without a translation: left out unless you type one.")
-                    if (new.isNotEmpty()) {
-                        TextButton(onClick = { showList = !showList }) {
-                            Text((if (showList) "Hide the " else "Show the ") + if (filter.forms) "forms" else "words")
-                        }
-                    }
-                }
-            }
-            if (showList) {
-                items(new, key = { "w|${it.front}" }) { p ->
-                    PickRow(p, filter.forms, dict, translations[p.front]) { translations[p.front] = it }
                 }
             }
             item(key = "deck") {
@@ -258,6 +248,18 @@ fun WordsToAnkiSheet(
                     } else {
                         Button(enabled = busy == null, onClick = ::translate) { Text(busy ?: translateLabel) }
                     }
+                }
+            }
+            if (new.isNotEmpty()) {
+                item(key = "show") {
+                    TextButton(onClick = { showList = !showList }) {
+                        Text((if (showList) "Hide the " else "Show the ") + if (filter.forms) "forms" else "words")
+                    }
+                }
+            }
+            if (showList) {
+                items(new, key = { "w|${it.front}" }) { p ->
+                    PickRow(p, filter.forms, dict, translations[p.front]) { translations[p.front] = it }
                 }
             }
         }
@@ -283,9 +285,9 @@ private fun Filters(
         if (ctx.work.chapterCount > 1) {
             Text("Words of", style = MaterialTheme.typography.labelLarge)
             Dropdown(
-                text = f.chapter?.fullLabel ?: "The whole book",
+                text = f.chapter?.labelIn(ctx.work) ?: "The whole book",
                 options = listOf<Chapter?>(null) + chapters,
-                label = { it?.fullLabel ?: "The whole book" },
+                label = { it?.labelIn(ctx.work) ?: "The whole book" },
                 onPick = { set(f.copy(chapter = it)) },
             )
         }
