@@ -144,7 +144,8 @@ fun ReferencePanel(
                     here = here.takeIf { stack.size == 1 },
                 ) {
                     Text(
-                        "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish word above.",
+                        "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish word above. " +
+                            "A phrase, in Spanish or English, is also translated by Google.",
                         color = colors.onSurfaceVariant,
                     )
                 }
@@ -165,7 +166,7 @@ fun ReferencePanel(
     }
 }
 
-/** The word box: type a Spanish word (or a few) and look it up. */
+/** The word box: type a Spanish word, or a phrase in Spanish or English, and look it up. */
 @Composable
 internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuery: (String) -> Unit) {
     var text by remember(query) { mutableStateOf(query.trim()) }
@@ -176,7 +177,7 @@ internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuer
             value = text,
             onValueChange = { text = it; onType?.invoke(it) },
             singleLine = true,
-            placeholder = { Text("Spanish word") },
+            placeholder = { Text("Spanish word, or a phrase") },
             textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = ReaderFont),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,

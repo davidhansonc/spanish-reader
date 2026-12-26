@@ -24,7 +24,7 @@ data class AiRequest(
     val source: String,    // e.g. "Cervantes, Don Quijote, Capítulo I"
 )
 
-/** API key, model choice and GitHub token. Stored in app-private prefs that are excluded from backups. */
+/** API keys, model choice and GitHub token. Stored in app-private prefs that are excluded from backups. */
 class AiSettings(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -42,6 +42,11 @@ class AiSettings(context: Context) {
     var githubToken: String
         get() = prefs.getString("github_token", "") ?: ""
         set(v) = prefs.edit().putString("github_token", v.trim()).apply()
+
+    /** Google Cloud API key, for Google Translate in the Reference section. */
+    var googleKey: String
+        get() = prefs.getString("google_key", "") ?: ""
+        set(v) = prefs.edit().putString("google_key", v.trim()).apply()
 
     companion object {
         const val PREFS = "ai"   // keep in sync with res/xml backup rules
