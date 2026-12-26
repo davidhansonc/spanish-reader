@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,6 +75,7 @@ fun ReferencePanel(
     onQuery: (String) -> Unit,
     onAskAi: ((AiAction) -> Unit)?,
     onDismiss: () -> Unit,
+    onAnki: ((String) -> Unit)? = null,       // make cards of the word shown
 ) {
     // Words reached by tapping lemmas; the last is on screen. Starts again with each new query.
     val stack = remember(query) { mutableStateListOf(query) }
@@ -139,10 +142,16 @@ fun ReferencePanel(
                         color = colors.onSurfaceVariant,
                     )
                 }
-                if (onAskAi != null && stack.last().isNotBlank()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onAskAi(AiAction.Parse) }) { Text("Parse with AI") }
-                        OutlinedButton(onClick = { onAskAi(AiAction.Translate) }) { Text("Translate with AI") }
+                if (stack.last().isNotBlank()) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val word = stack.last().trim()
+                        if (onAnki != null && dict != null && word.all { it.isLetter() }) {
+                            OutlinedButton(onClick = { onAnki(word) }) { Text("+ Anki") }
+                        }
+                        if (onAskAi != null) {
+                            OutlinedButton(onClick = { onAskAi(AiAction.Parse) }) { Text("Parse with AI") }
+                            OutlinedButton(onClick = { onAskAi(AiAction.Translate) }) { Text("Translate with AI") }
+                        }
                     }
                 }
             }
@@ -316,7 +325,7 @@ internal fun posLabel(pos: String): String = when (pos) {
     else -> pos
 }
 
-private fun genderLabel(g: String?): String? = when (g) {
+internal fun genderLabel(g: String?): String? = when (g) {
     null, "" -> null
     "m" -> "masculine"
     "f" -> "feminine"

@@ -88,6 +88,7 @@ class NewsStore private constructor(context: Context) {
                 if (fresh.isEmpty()) return@withLock false
                 // Older articles that have left a feed stay until newer ones push them out.
                 articles = (fresh + articles).distinctBy { it.link }
+                    .distinctBy { it.title }        // SINC reprints some of The Conversation's
                     .sortedByDescending { it.published }
                     .groupBy { it.source }.values.flatMap { it.take(KEEP_PER_SOURCE) }
                     .sortedByDescending { it.published }

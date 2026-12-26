@@ -56,6 +56,9 @@ class Dictionary private constructor(private val db: SQLiteDatabase) {
     fun meta(key: String): String? =
         query("SELECT value FROM meta WHERE key = ?", arrayOf(key)) { it.getString(0) }.firstOrNull()
 
+    /** The entries of a headword, spelled just so. */
+    fun entriesOf(headword: String): List<DictEntry> = entriesFor(fold(headword)).filter { it.word == headword }
+
     fun lookup(word: String): LookupResult {
         val r = lookupAsWritten(word)
         if (!r.isEmpty) return r
