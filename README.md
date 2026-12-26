@@ -149,12 +149,20 @@ release files through the GitHub API. A public repository needs no token.
 
 ## News
 
-The News entry on the home screen lists recent articles in Spanish by day, from four sites whose
-feeds carry whole articles under Creative Commons licenses: Pressenza, The Conversation, Global
-Voices and Agencia SINC (`NEWS_SOURCES` in `data/NewsFeed.kt`; add a site there). Articles open
-in the reader's type with the Reference panel and the selection tools. The phone fetches the
-feeds itself, every morning around 6 and when the app is opened with news over 6 hours old, and
-keeps the latest 40 articles of each site for reading offline. No GitHub token is needed.
+The News entry on the home screen lists recent articles in Spanish by day, with filters by topic:
+International, Europe, United States, Latin America, Politics and society, Economy, Science and
+technology, Health, Environment, Culture and education. A menu narrows it to one source.
+
+The five sources offer whole articles under Creative Commons licenses: Democracy Now! en Español,
+Pressenza, The Conversation, Global Voices and Agencia SINC (`NEWS_SOURCES` in `data/NewsFeed.kt`;
+add a site there and raise `VERSION` in `data/NewsStore.kt`). Topics come from the section feed an
+article is in, the site's own labels, and the countries named in its title (`data/NewsTopics.kt`).
+Democracy Now! has no feed of its written news, so its daily headlines page is read instead
+(`data/DemocracyNow.kt`).
+
+Articles open in the reader's type with the Reference panel and the selection tools. The phone
+fetches the news itself, every morning around 6 and when the app is opened with news over 6 hours
+old, and keeps the latest 200 articles of each site for reading offline. No GitHub token is needed.
 
 ## Bookmarks
 

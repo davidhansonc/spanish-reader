@@ -11,32 +11,63 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** A news site whose feed carries whole articles in Spanish, under a Creative Commons license. */
+/** One address to fetch, and the topics everything in it has. */
+data class NewsFeed(val url: String, val topics: Set<NewsTopic> = emptySet())
+
+/** A news site that offers whole articles in Spanish, under a Creative Commons license. */
 data class NewsSource(
     val id: String,            // saved with each article: don't change it
     val name: String,
     val about: String,
-    val feedUrl: String,
     val license: String,
+    val feeds: List<NewsFeed>,
 )
 
-/** The feeds read by the News section. Most other papers' feeds only carry a sentence or two of each article. */
+const val DEMOCRACY_NOW = "democracynow"
+private const val PRESSENZA = "https://www.pressenza.com/es"
+private const val CONVERSATION = "https://theconversation.com/es"
+private const val GLOBAL_VOICES = "https://es.globalvoices.org"
+
+/** The sites read by the News section. Most other papers' feeds only carry a sentence or two of each article. */
 val NEWS_SOURCES = listOf(
     NewsSource(
-        "pressenza", "Pressenza", "World news, peace and human rights",
-        "https://www.pressenza.com/es/feed/", "Creative Commons 4.0",
+        DEMOCRACY_NOW, "Democracy Now!", "Daily headlines from the United States and the world", "CC BY-NC-ND 3.0",
+        listOf(NewsFeed("https://www.democracynow.org/podcast-es.xml")),      // see DemocracyNow.kt
     ),
     NewsSource(
-        "conversation", "The Conversation", "Current affairs explained by academics",
-        "https://theconversation.com/es/articles.atom", "CC BY-ND 4.0",
+        "pressenza", "Pressenza", "World news, peace and human rights", "Creative Commons 4.0",
+        listOf(
+            NewsFeed("$PRESSENZA/feed/"),
+            NewsFeed("$PRESSENZA/-/region-es/europa-es/feed/", setOf(NewsTopic.EUROPE)),
+            NewsFeed("$PRESSENZA/-/region-es/norteamerica/feed/"),
+        ),
     ),
     NewsSource(
-        "globalvoices", "Global Voices", "Stories from around the world",
-        "https://es.globalvoices.org/feed/", "CC BY 3.0",
+        "conversation", "The Conversation", "Current affairs explained by academics", "CC BY-ND 4.0",
+        // Its articles carry no labels, but each section has a feed.
+        listOf(
+            NewsFeed("$CONVERSATION/articles.atom"),
+            NewsFeed("$CONVERSATION/sociedad/articles.atom", setOf(NewsTopic.POLITICS)),
+            NewsFeed("$CONVERSATION/economia/articles.atom", setOf(NewsTopic.ECONOMY)),
+            NewsFeed("$CONVERSATION/ciencia/articles.atom", setOf(NewsTopic.SCIENCE)),
+            NewsFeed("$CONVERSATION/medicina/articles.atom", setOf(NewsTopic.HEALTH)),
+            NewsFeed("$CONVERSATION/medioambiente/articles.atom", setOf(NewsTopic.ENVIRONMENT)),
+            NewsFeed("$CONVERSATION/arte-humanidades/articles.atom", setOf(NewsTopic.CULTURE)),
+            NewsFeed("$CONVERSATION/educacion/articles.atom", setOf(NewsTopic.CULTURE)),
+        ),
     ),
     NewsSource(
-        "sinc", "Agencia SINC", "Science news from Spain",
-        "https://www.agenciasinc.es/feed/Noticias", "Creative Commons 4.0",
+        "globalvoices", "Global Voices", "Stories from around the world", "CC BY 3.0",
+        listOf(
+            NewsFeed("$GLOBAL_VOICES/feed/", setOf(NewsTopic.INTERNATIONAL)),
+            NewsFeed("$GLOBAL_VOICES/category/world/western-europe/feed/", setOf(NewsTopic.INTERNATIONAL, NewsTopic.EUROPE)),
+            NewsFeed("$GLOBAL_VOICES/category/world/eastern-central-europe/feed/", setOf(NewsTopic.INTERNATIONAL, NewsTopic.EUROPE)),
+            NewsFeed("$GLOBAL_VOICES/category/world/north-america/feed/", setOf(NewsTopic.INTERNATIONAL)),
+        ),
+    ),
+    NewsSource(
+        "sinc", "Agencia SINC", "Science news from Spain", "Creative Commons 4.0",
+        listOf(NewsFeed("https://www.agenciasinc.es/feed/Noticias", setOf(NewsTopic.SCIENCE))),
     ),
 )
 
@@ -48,6 +79,7 @@ data class NewsArticle(
     val published: Long,       // epoch milliseconds
     val summary: String,
     val paragraphs: List<Paragraph>,
+    val topics: Set<NewsTopic> = emptySet(),
 )
 
 /** Reads an RSS 2.0 or Atom feed. Items without a title, web address, date or text, or not in Spanish, are left out. */
@@ -85,7 +117,11 @@ private fun readItem(item: Element, source: String): NewsArticle? {
         .dropLastWhile { it.text == author }           // Pressenza ends with the author's name
         .ifEmpty { listOf(summary).filter { it.isNotEmpty() }.map { Paragraph(1, 1, 'p', it) } }
     if (body.isEmpty() || !isSpanish(body)) return null
-    return NewsArticle(source, link, title, author, published, summary, body)
+
+    val labels = item.children("category").map { plainText(it.getAttribute("term").ifEmpty { it.textContent }) }
+    // SINC reports on studies, so the countries it names are rarely the subject.
+    val regions = if (source == "sinc") emptySet() else regionsIn((labels + title).joinToString(" · "))
+    return NewsArticle(source, link, title, author, published, summary, body, topicsOfLabels(labels) + regions)
 }
 
 private val SPANISH_WORDS = setOf("de", "la", "que", "el", "en", "los", "las", "del", "una", "por", "con")
@@ -116,7 +152,7 @@ private fun parseDate(s: String): Long? =
         .recoverCatching { Instant.from(ZonedDateTime.parse(s, DateTimeFormatter.RFC_1123_DATE_TIME)) }
         .getOrNull()?.toEpochMilli()
 
-private fun plainText(html: String): String = articleParagraphs(html).joinToString(" ") { it.text.replace('\n', ' ') }
+internal fun plainText(html: String): String = articleParagraphs(html).joinToString(" ") { it.text.replace('\n', ' ') }
 
 // ------------------------------------------------------------------ HTML to paragraphs
 
@@ -134,7 +170,7 @@ private val SKIPPED_CLASSES = listOf(
     "wp-caption", "gv-rss-footer", "post-gallery", "texto_destacado", "icones_articulo", "copy-link", "small_fotoderecha", "originally-published",
 )
 /** Left out by how a paragraph starts: links to other articles, newsletter notices, and code SINC leaves in its text. */
-private val SKIPPED_STARTS = listOf("Leer más:", "¿Quiere recibir ", "(function")
+private val SKIPPED_STARTS = listOf("Leer más:", "¿Quiere recibir ", "Haga clic aquí", "(function")
 /** The author of a related article, which SINC leaves loose after its box. */
 private const val SINC_AUTHOR = "agenciasinc.es/Autor/"
 

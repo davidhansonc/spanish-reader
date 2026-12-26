@@ -20,8 +20,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalTextToolbar
@@ -58,6 +62,7 @@ import app.spanishreader.data.NEWS_SOURCES
 import app.spanishreader.data.NewsArticle
 import app.spanishreader.data.NewsSource
 import app.spanishreader.data.NewsStore
+import app.spanishreader.data.NewsTopic
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -77,10 +82,12 @@ private fun dayLabel(day: LocalDate): String = when (day) {
 
 private fun sourceOf(a: NewsArticle): NewsSource? = NEWS_SOURCES.firstOrNull { it.id == a.source }
 
-/** The latest articles by day, from all sources or one. */
+/** The latest articles by day: all, or one topic, from all sources or one. */
 @Composable
 fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> Unit) {
-    var only by rememberSaveable { mutableStateOf<String?>(null) }
+    var topic by rememberSaveable { mutableStateOf<NewsTopic?>(null) }
+    var only by rememberSaveable { mutableStateOf<String?>(null) }      // a source's id
+    var choosing by remember { mutableStateOf(false) }
     LaunchedEffect(news) { news.start() }      // refreshes only if the news is old
 
     ScreenScaffold(
@@ -94,27 +101,42 @@ fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> 
             else IconButton(onClick = news::refreshNow) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
         },
     ) { padding ->
-        val days = remember(news.articles, only) {
-            news.articles.filter { only == null || it.source == only }.groupBy { dayOf(it.published) }
+        val days = remember(news.articles, topic, only) {
+            news.articles.filter { (topic == null || topic in it.topics) && (only == null || it.source == only) }.groupBy { dayOf(it.published) }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            item(key = "sources") {
+            item(key = "topics") {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(selected = only == null, onClick = { only = null }, label = { Text("All") })
-                    NEWS_SOURCES.forEach { s ->
-                        FilterChip(selected = only == s.id, onClick = { only = s.id }, label = { Text(s.name) })
+                    FilterChip(selected = topic == null, onClick = { topic = null }, label = { Text("All") })
+                    NewsTopic.entries.forEach { t ->
+                        FilterChip(selected = topic == t, onClick = { topic = t }, label = { Text(t.label) })
                     }
                 }
             }
-            NEWS_SOURCES.firstOrNull { it.id == only }?.let { s ->
-                item(key = "about") {
-                    Text(
-                        s.about, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            item(key = "sources") {
+                val source = NEWS_SOURCES.firstOrNull { it.id == only }
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        TextButton(onClick = { choosing = true }) {
+                            Text(source?.name ?: "All sources")
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose a source")
+                        }
+                        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                            DropdownMenuItem(text = { Text("All sources") }, onClick = { only = null; choosing = false })
+                            NEWS_SOURCES.forEach { s ->
+                                DropdownMenuItem(text = { Text(s.name) }, onClick = { only = s.id; choosing = false })
+                            }
+                        }
+                    }
+                    if (source != null) {
+                        Text(
+                            source.about,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             if (news.failed.isNotEmpty() && !news.refreshing) {
@@ -129,7 +151,7 @@ fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> 
             if (days.isEmpty()) {
                 item(key = "none") {
                     Text(
-                        if (news.refreshing) "Fetching the news…" else "No articles yet.",
+                        if (news.refreshing) "Fetching the news…" else if (topic == null && only == null) "No articles yet." else "No articles here right now.",
                         Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -145,7 +167,11 @@ fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> 
                 items(articles, key = { it.link }) { a ->
                     val seen = a.link in news.read
                     ListItem(
-                        overlineContent = { Text(sourceOf(a)?.name.orEmpty()) },
+                        overlineContent = {
+                            // In the order of the filters, without the one being shown.
+                            val topics = NewsTopic.entries.filter { it in a.topics && it != topic }.map { it.label }
+                            Text((listOf(sourceOf(a)?.name.orEmpty()) + topics).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
                         headlineContent = {
                             Text(
                                 a.title, fontFamily = ReaderFont,

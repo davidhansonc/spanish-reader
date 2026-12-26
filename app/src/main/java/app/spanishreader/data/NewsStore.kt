@@ -81,13 +81,15 @@ class NewsStore private constructor(context: Context) {
             refreshing = true
             try {
                 val results = coroutineScope {
-                    NEWS_SOURCES.map { s -> async { s to runCatching { parseFeed(fetch(s.feedUrl), s.id) } } }.awaitAll()
+                    NEWS_SOURCES.map { s -> async { s to fetchSource(s) } }.awaitAll()
                 }
-                failed = results.filter { (_, r) -> r.getOrNull().isNullOrEmpty() }.map { (s, _) -> s.name }
-                val fresh = results.flatMap { (_, r) -> r.getOrNull().orEmpty() }
+                failed = results.filter { (_, found) -> found.isEmpty() }.map { (s, _) -> s.name }
+                val fresh = results.flatMap { (_, found) -> found }
                 if (fresh.isEmpty()) return@withLock false
                 // Older articles that have left a feed stay until newer ones push them out.
-                articles = (fresh + articles).distinctBy { it.link }
+                // One article can be in several feeds of a site, each adding its topics.
+                articles = (fresh + articles).groupBy { it.link }.values
+                    .map { same -> same.first().copy(topics = withInternational(same.flatMap { it.topics }.toSet())) }
                     .distinctBy { it.title }        // SINC reprints some of The Conversation's
                     .sortedByDescending { it.published }
                     .groupBy { it.source }.values.flatMap { it.take(KEEP_PER_SOURCE) }
@@ -110,7 +112,8 @@ class NewsStore private constructor(context: Context) {
             val known = NEWS_SOURCES.map { it.id }.toSet()
             articles = j.getJSONArray("articles").objects().map(::readArticle).filter { it.source in known }
             read = j.getJSONArray("read").let { a -> (0 until a.length()).map(a::getString).toSet() }
-            updatedAt = j.getLong("updated_at")
+            // Saved before the sources or topics last changed: fetch again right away.
+            if (j.optInt("version") == VERSION) updatedAt = j.getLong("updated_at")
         } catch (e: Exception) {
             // Nothing saved yet, or unreadable: the next refresh fetches it again.
         }
@@ -118,6 +121,7 @@ class NewsStore private constructor(context: Context) {
 
     private fun save() {
         val j = JSONObject()
+            .put("version", VERSION)
             .put("updated_at", updatedAt)
             .put("read", JSONArray(read.toList()))
             .put("articles", JSONArray(articles.map(::writeArticle)))
@@ -133,6 +137,7 @@ class NewsStore private constructor(context: Context) {
     private fun writeArticle(a: NewsArticle) = JSONObject()
         .put("source", a.source).put("link", a.link).put("title", a.title).put("author", a.author)
         .put("published", a.published).put("summary", a.summary)
+        .put("topics", JSONArray(a.topics.map { it.id }))
         .put("paragraphs", JSONArray(a.paragraphs.map { JSONObject().put("kind", it.kind.toString()).put("text", it.text) }))
 
     private fun readArticle(j: JSONObject) = NewsArticle(
@@ -141,9 +146,25 @@ class NewsStore private constructor(context: Context) {
         paragraphs = j.getJSONArray("paragraphs").objects().mapIndexed { i, p ->
             Paragraph(i + 1L, i + 1, p.getString("kind").first(), p.getString("text"))
         },
+        topics = j.optJSONArray("topics")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty()
+            .mapNotNull { id -> NewsTopic.entries.firstOrNull { it.id == id } }.toSet(),
     )
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::getJSONObject)
+
+    /** Everything a site's feeds offer now; a feed that fails is left out. */
+    private fun fetchSource(s: NewsSource): List<NewsArticle> = s.feeds.flatMap { feed ->
+        runCatching {
+            val text = fetch(feed.url)
+            if (s.id == DEMOCRACY_NOW) {
+                democracyNowDays(text, count = 3).flatMap { day ->
+                    runCatching { parseDemocracyNow(fetch(democracyNowUrl(day)), day, s.id) }.getOrDefault(emptyList())
+                }
+            } else {
+                parseFeed(text, s.id).map { it.copy(topics = it.topics + feed.topics) }
+            }
+        }.getOrDefault(emptyList())
+    }
 
     private fun fetch(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -163,7 +184,7 @@ class NewsStore private constructor(context: Context) {
                     if (out.size() > MAX_FEED_BYTES) throw IOException("The feed is too large")
                 }
             }
-            return out.toByteArray().decodeToString()     // all four feeds are UTF-8
+            return out.toByteArray().decodeToString()     // all the sites use UTF-8
         } finally {
             conn.disconnect()
         }
@@ -171,7 +192,9 @@ class NewsStore private constructor(context: Context) {
 
     companion object {
         private const val STALE_MS = 6 * 60 * 60 * 1000L
-        private const val KEEP_PER_SOURCE = 40
+        private const val KEEP_PER_SOURCE = 200
+        /** Raise this when the sources or topics change. */
+        private const val VERSION = 2
         private const val MAX_FEED_BYTES = 10_000_000
         private const val WORK_NAME = "daily-news"
         private val MORNING: LocalTime = LocalTime.of(6, 0)
