@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import app.spanishreader.data.AiSettings
 import app.spanishreader.data.InSentence
 import app.spanishreader.data.PlaceLink
 import app.spanishreader.data.Vocab
@@ -71,7 +70,6 @@ import kotlin.math.abs
 fun ReaderScreen(
     library: Library,
     prefs: ReadingPrefs,
-    ai: AiSettings,
     vm: LibraryViewModel,
     chapterId: Long,
     jumpN: Int = 0,                   // open at this paragraph (from a bookmark)
@@ -197,7 +195,7 @@ fun ReaderScreen(
                 .collect { i -> topParagraph = paragraphs.getOrNull(i) }
         }
 
-        // Selecting text offers Look up / Translate / Parse / Define (see SelectionToolbar.kt).
+        // Selecting text offers Look up / Translate / Simplify / Parse / Define (see SelectionToolbar.kt).
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
@@ -292,7 +290,7 @@ fun ReaderScreen(
         aiTarget?.let { target ->
             AiSheet(
                 target = target,
-                settings = ai,
+                vm = vm,
                 onDismiss = { aiTarget = null },
                 onOpenSettings = { aiTarget = null; onOpenSettings() },
             )

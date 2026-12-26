@@ -15,7 +15,7 @@ import app.spanishreader.data.AiAction
 
 /**
  * Replaces the standard text-selection menu in the reader with
- * Look up (offline dictionary) / Translate / Parse / Define / Anki word / Copy / Select all,
+ * Look up (offline dictionary) / Translate / Simplify / Parse / Define / Anki word / Copy / Select all,
  * followed by the other apps' text actions the standard menu shows (Google Translate, ...).
  *
  * Compose doesn't hand the selected text to a custom toolbar, so for these

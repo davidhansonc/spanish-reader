@@ -100,9 +100,9 @@ fun SettingsScreen(
             }
 
             HorizontalDivider()
-            Text("AI help (Translate, Parse, Define)", style = MaterialTheme.typography.titleMedium)
+            Text("AI help (Translate, Simplify, Parse, Define)", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Select text in the reader to translate, parse or define it with Claude. " +
+                "Select text in the reader to translate it, put it in simpler Spanish, parse or define it with Claude. " +
                     "This uses your own Anthropic API key and is billed to your account. " +
                     "Create a key in the Claude Console at platform.claude.com.",
                 style = MaterialTheme.typography.bodyMedium,

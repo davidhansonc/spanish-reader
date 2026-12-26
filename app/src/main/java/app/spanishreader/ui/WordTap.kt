@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
  * closes it. While the Reference panel is open, a tap looks the word up there instead.
  *
  * To give a screen this: put its text in a WordTapArea, show the Spanish in TapText, and open a ReferencePanel from
- * onReference (see ReaderScreen and NewsArticleScreen).
+ * onReference (see ReaderScreen and NewsArticleScreen; the AI sheet's SimplerText shows the entries in place).
  */
 
 /** A word tapped in a [TapText]: [start] until [end] of [text], in the TapText whose key is [block]. */
@@ -246,7 +246,10 @@ fun WordTapArea(
     ) {
         CompositionLocalProvider(LocalWordTap provides state, content = content)
         state.card?.let { w ->
-            WordCard(w, state, dict != null, glosser, contentPadding) { gloss -> state.mark(w); reference(w, gloss) }
+            // As large as the content, never larger: the card must not stretch an area that wraps its text.
+            Box(Modifier.matchParentSize()) {
+                WordCard(w, state, dict != null, glosser, contentPadding) { gloss -> state.mark(w); reference(w, gloss) }
+            }
         }
     }
 }

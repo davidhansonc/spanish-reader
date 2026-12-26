@@ -73,11 +73,14 @@ is a close call). Tap the card for the full entry in the Reference panel; tap th
 or anywhere else to close it. Settings turns the card off. To give another screen the same,
 put its text in a `WordTapArea` with `TapText` (`ui/WordTap.kt`).
 
-Select text for **Look up** (opens the panel with the selection), **Translate**, **Parse** or
-**Define**; the panel's buttons also hand the word to the AI. Other apps' text actions
+Select text for **Look up** (opens the panel with the selection), **Translate**, **Simplify**
+(the passage again in easier present-day Spanish), **Parse** or **Define**; the panel's buttons also hand the word to the AI. Other apps' text actions
 (Google Translate and the like) follow in the menu, as in the standard selection menu.
 
-Translate, Parse and Define call the Anthropic Messages API with your own API key
+In the simpler text, tap a word for the same card as in the book; the card opens the word's
+Reference entries in the sheet, and ← returns to the passage.
+
+Translate, Simplify, Parse and Define call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
 
 ## Reference section
