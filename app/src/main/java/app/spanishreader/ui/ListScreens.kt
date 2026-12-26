@@ -61,6 +61,7 @@ fun AuthorsScreen(
     onContinue: (Long) -> Unit,
     bookmarks: BookmarkStore,
     onBookmark: (chapterId: Long, n: Int) -> Unit,
+    onReference: () -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -98,6 +99,7 @@ fun AuthorsScreen(
         title = "Spanish Reader",
         snackbarHost = { SnackbarHost(snack) },
         actions = {
+            IconButton(onClick = onReference) { Icon(bookVector, contentDescription = "Reference: dictionaries and thesauruses") }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             IconButton(onClick = onAbout) { Icon(Icons.Filled.Info, contentDescription = "About") }
         },
@@ -188,6 +190,16 @@ fun AuthorsScreen(
                         )
                     }
                     item(key = "bm-end") { HorizontalDivider(Modifier.padding(top = 4.dp)) }
+                }
+                if (filter.isEmpty()) {
+                    item(key = "reference") {
+                        ListItem(
+                            headlineContent = { Text("Reference") },
+                            supportingContent = { Text("Dictionaries and thesauruses") },
+                            modifier = Modifier.clickable { onReference() },
+                        )
+                        HorizontalDivider()
+                    }
                 }
                 if (learnerCount > 0 && filter.isEmpty()) {
                     item(key = "learners") {

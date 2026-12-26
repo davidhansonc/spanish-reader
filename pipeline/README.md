@@ -52,6 +52,22 @@ python dict_lookup.py dictionary.db dijo dixo dímelo               # look words
   accents, ñ kept), and the clitic splitter; `app/.../data/Dictionary.kt` copies both.
 - **dict_lookup.py** is the reference lookup; `Dictionary.kt` follows the same steps.
 
+## Reference section: the other dictionaries and thesauruses
+
+```sh
+python fetch_reference.py                    # pinned sources into ../corpora/reference (90 MB)
+python build_reference.py dictionary.db      # adds them to a built dictionary.db, about 2 min, 95 MB in all
+```
+
+- **fetch_reference.py** lists each source's address and checksum. Wikcionario is the Internet
+  Archive's copy of the May 2022 dump: to move to a newer one, change both and check the templates.
+- **build_reference.py** writes `sources` and `articles` (one JSON body per word, part of speech and
+  source; shapes in its header). The Academy's 1899 dictionary is the hard one: its OCR text is cut
+  into entries where a headword keeps the alphabetical order of the time (*ch* and *ll* after *c*
+  and *l*), and headwords the OCR misread are corrected to a known word that fits between their
+  neighbours. About one common word in ten is still missing, mostly run into the entry before it
+  (*nombre* in *nombrar*).
+
 ## Also here
 
 - **check_report.py** stops CI publishing a library that shrank (compares build reports).

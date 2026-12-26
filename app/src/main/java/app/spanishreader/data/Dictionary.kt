@@ -70,6 +70,66 @@ class Dictionary private constructor(private val db: SQLiteDatabase) {
         return r
     }
 
+    /**
+     * The Reference section's other dictionaries and thesauruses. An older dictionary.db
+     * doesn't have them: then this is empty, and the app offers the update.
+     */
+    val sources: List<RefSource> by lazy {
+        if (query("SELECT 1 FROM sqlite_master WHERE name = 'articles'", emptyArray()) { 1 }.isEmpty()) emptyList()
+        else query("SELECT id, name, kind, license, url, entries FROM sources ORDER BY ord", emptyArray()) { c ->
+            RefSource(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getInt(5))
+        }
+    }
+
+    /** What the other sources say of a word that was looked up: under the word itself and under its lemmas. */
+    fun articles(r: LookupResult): List<Article> {
+        if (sources.isEmpty()) return emptyList()
+        val lemmas = r.analyses.map { it.lemma }
+        val words = if (r.headwords.isNotEmpty() || lemmas.isEmpty()) listOf(r.word) + lemmas else lemmas + r.word
+        val verbs = r.analyses.filter { it.pos == "v" }.map { it.lemma } +
+            r.headwords.filter { it.pos == "v" }.map { it.word }
+        return words.distinctBy { fold(it) }.flatMap { w ->
+            val own = articlesFor(w)
+            // The 1899 dictionary lists some verbs only as reflexive (arrepentirse).
+            if (w in verbs && own.none { it.source == Article.ACADEMY_1899 }) {
+                own + articlesFor(w + "se").filter { it.source == Article.ACADEMY_1899 }
+            } else own
+        }
+    }
+
+    /** A whole phrase (a pesar de), which only some sources have. */
+    fun articlesFor(word: String): List<Article> {
+        if (sources.isEmpty()) return emptyList()
+        val lw = word.lowercase(Locale.ROOT)
+        return query(
+            "SELECT source, word, pos, body FROM articles WHERE key = ? ORDER BY id", arrayOf(fold(word)),
+        ) { c -> Article.parse(c.getString(0), c.getString(1), c.getString(2), c.getString(3)) }
+            .groupBy { it.source }
+            // With the same spelling, accents included, if the source has it (como, cómo).
+            .flatMap { (_, all) ->
+                all.filter { it.word.substringBefore(',').lowercase(Locale.ROOT) == lw }.ifEmpty { all }
+            }
+    }
+
+    /** The page of the 1899 dictionary's scan where [word] would stand: that of the entry before it. */
+    fun academyPageNear(word: String): Int? = if (sources.isEmpty()) null else query(
+        "SELECT word, body FROM articles WHERE key < ? AND source = '${Article.ACADEMY_1899}' ORDER BY key DESC LIMIT 1",
+        arrayOf(fold(word)),
+    ) { c -> Article.parse(Article.ACADEMY_1899, c.getString(0), "", c.getString(1)).page }.firstOrNull()
+
+    /** Headwords beginning with [prefix], for the search box. */
+    fun suggest(prefix: String, limit: Int = 12): List<String> {
+        val key = fold(prefix.trim())
+        if (key.length < 2) return emptyList()
+        val end = key + '\uFFFF'
+        val tables = if (sources.isEmpty()) listOf("entries") else listOf("entries", "articles")
+        return tables.flatMap { t ->
+            query("SELECT DISTINCT key, word FROM $t WHERE key >= ? AND key < ? ORDER BY key LIMIT ${limit * 3}", arrayOf(key, end)) {
+                it.getString(0) to it.getString(1).substringBefore(',')
+            }
+        }.distinctBy { it.second.lowercase(Locale.ROOT) }.sortedBy { it.first }.take(limit).map { it.second }
+    }
+
     private fun lookupAsWritten(word: String): LookupResult {
         val w = Normalizer.normalize(word, Normalizer.Form.NFC).trim().trim { it in PUNCT }
         val lw = w.lowercase(Locale.ROOT)

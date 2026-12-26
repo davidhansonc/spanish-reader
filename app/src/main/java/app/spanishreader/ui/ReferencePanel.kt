@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,10 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -65,7 +61,8 @@ import app.spanishreader.data.Sense
 
 /**
  * The Reference panel (the reading screen's book icon, or "Look up" in the selection menu), as in the Greek
- * reader: what each word is (lemma and grammatical form) and its Wiktionary entry, offline. It sits over the
+ * reader: what each word is (lemma and grammatical form) and its entries in the dictionaries and thesauruses
+ * of [ReferenceBody], which the home screen's Reference section shares. It sits over the
  * bottom of the text without blocking it: tapping a word in the text looks that word up, and a word can be
  * typed. Tapping a lemma looks it up (← returns). Drag the handle to resize (far down closes); Back closes.
  */
@@ -125,35 +122,22 @@ fun ReferencePanel(
                         IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                     }
                 }
-                WordInput(query, onQuery)
+                WordInput(query, onQuery = onQuery)
                 if (stack.size > 1) {
                     TextButton(onClick = { stack.removeAt(stack.lastIndex) }) { Text("← ${stack[stack.lastIndex - 1].take(24)}") }
                 }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                val shown = stack.last()
+                ReferenceBody(
+                    dict = dict,
+                    vm = vm,
+                    query = shown,
+                    onLookup = { stack.add(it) },
+                    modifier = Modifier.weight(1f),
                 ) {
-                    val shown = stack.last()
-                    when {
-                        dict == null -> MissingDictionary(vm)
-                        shown.isBlank() -> Text(
-                            "Tap a word in the text to see its parsing and dictionary entry, or type a Spanish word above.",
-                            color = colors.onSurfaceVariant,
-                        )
-                        else -> {
-                            val results = rememberQuery(dict, shown) { lookUpWords(dict, shown) }
-                            if (results == null) {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator() }
-                            }
-                            results?.forEachIndexed { i, r ->
-                                if (i > 0) HorizontalDivider()
-                                WordResult(r, showWord = true, onLookup = { stack.add(it) })
-                            }
-                        }
-                    }
+                    Text(
+                        "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish word above.",
+                        color = colors.onSurfaceVariant,
+                    )
                 }
                 if (onAskAi != null && stack.last().isNotBlank()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,11 +145,6 @@ fun ReferencePanel(
                         OutlinedButton(onClick = { onAskAi(AiAction.Translate) }) { Text("Translate with AI") }
                     }
                 }
-                Text(
-                    "Wiktionary, CC BY-SA. Parsing is worked out offline and can be wrong.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                )
             }
         }
     }
@@ -173,14 +152,14 @@ fun ReferencePanel(
 
 /** The word box: type a Spanish word (or a few) and look it up. */
 @Composable
-private fun WordInput(query: String, onQuery: (String) -> Unit) {
+internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuery: (String) -> Unit) {
     var text by remember(query) { mutableStateOf(query.trim()) }
     val keyboard = LocalSoftwareKeyboardController.current
     fun go() { if (text.isNotBlank()) { keyboard?.hide(); onQuery(text.trim()) } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it },
+            onValueChange = { text = it; onType?.invoke(it) },
             singleLine = true,
             placeholder = { Text("Spanish word") },
             textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = ReaderFont),
@@ -197,7 +176,7 @@ private fun WordInput(query: String, onQuery: (String) -> Unit) {
 private const val MAX_WORDS = 8
 
 /** Each distinct word of the selection, looked up (a single word for a tap). */
-private fun lookUpWords(dict: Dictionary, text: String): List<LookupResult> =
+internal fun lookUpWords(dict: Dictionary, text: String): List<LookupResult> =
     Regex("\\p{L}+(?:\\.(?=\\s|$))?").findAll(text).map { it.value }
         .distinctBy { Dictionary.fold(it) }
         .take(MAX_WORDS)
@@ -205,11 +184,11 @@ private fun lookUpWords(dict: Dictionary, text: String): List<LookupResult> =
         .toList()
 
 @Composable
-private fun MissingDictionary(vm: LibraryViewModel) {
+internal fun MissingDictionary(vm: LibraryViewModel) {
     LaunchedEffect(Unit) {
         if (vm.dictUpdate == UpdateState.Idle) vm.checkDictionary()
     }
-    Text("Look up uses an offline Spanish–English dictionary built from Wiktionary. It needs to be downloaded once.")
+    Text("The dictionaries and thesauruses work offline. They need to be downloaded once.")
     UpdateControls(
         state = vm.dictUpdate,
         what = "dictionary",
@@ -221,7 +200,7 @@ private fun MissingDictionary(vm: LibraryViewModel) {
 }
 
 @Composable
-private fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -> Unit) {
+internal fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showWord) {
             Text(r.word, fontFamily = ReaderFont, style = MaterialTheme.typography.titleLarge)
@@ -319,7 +298,7 @@ private fun SenseText(number: String, s: Sense, indent: Int = 0) {
     s.sub.forEachIndexed { i, sub -> SenseText("${'a' + i})", sub, indent + 1) }
 }
 
-private fun posLabel(pos: String): String = when (pos) {
+internal fun posLabel(pos: String): String = when (pos) {
     "n" -> "noun"
     "v" -> "verb"
     "adj" -> "adjective"
@@ -332,6 +311,8 @@ private fun posLabel(pos: String): String = when (pos) {
     "art" -> "article"
     "num" -> "numeral"
     "part", "particle" -> "particle"
+    "phrase" -> "phrase"
+    "abbrev" -> "abbreviation"
     else -> pos
 }
 

@@ -24,6 +24,11 @@ class ReadingPrefs(context: Context) {
         get() = prefs.getFloat("reference_height", 0.45f)
         set(v) = prefs.edit().putFloat("reference_height", v.coerceIn(0.25f, 1f)).apply()
 
+    /** The Reference tab last used (a ReferenceTab name). */
+    var referenceTab: String
+        get() = prefs.getString("reference_tab", "") ?: ""
+        set(v) = prefs.edit().putString("reference_tab", v).apply()
+
     data class Position(val n: Int)
     data class LastRead(val workKey: String, val chapterRef: String?, val label: String)
 

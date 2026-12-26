@@ -30,6 +30,7 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 onContinue = { nav.navigate("reader/$it") },
                 bookmarks = vm.bookmarks,
                 onBookmark = { id, n -> nav.navigate("reader/$id?n=$n") },
+                onReference = { nav.navigate("reference") },
                 onAbout = { nav.navigate("about") },
                 onSettings = { nav.navigate("settings") },
             )
@@ -93,6 +94,9 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 bookmarkSyncError = vm.bookmarks.syncError,
                 onBack = { nav.popBackStack() },
             )
+        }
+        composable("reference") {
+            ReferenceScreen(vm = vm, onBack = { nav.popBackStack() })
         }
         composable("about") {
             AboutScreen(library = library, vm = vm, onBack = { nav.popBackStack() })

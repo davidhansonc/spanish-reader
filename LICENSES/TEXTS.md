@@ -21,5 +21,19 @@ the same license. The grammatical analyses (tense, person) are computed by this
 project's pipeline/es_morph.py. pipeline/dict_extra.data adds a few entries written
 for this project, under the same license.
 
+dictionary.db also holds, in its `articles` table, each kept as its own source:
+
+- **Wikcionario** (https://es.wiktionary.org), dump of 1 May 2022: CC BY-SA 3.0. Converted from
+  wikitext and shortened by pipeline/build_reference.py.
+- **OpenThesaurus-es**, by Marcelo Garrone and contributors, from LibreOffice's dictionaries
+  (https://github.com/LibreOffice/dictionaries, es/th_es_v2.dat): LGPL 2.1. Converted to another format.
+- **Spanish WordNet**, from the Multilingual Central Repository 3.0 (Aitor Gonzalez-Agirre, Egoitz Laparra
+  and German Rigau, 2012) as packaged by the Open Multilingual Wordnet 1.4: CC BY 3.0.
+- **Princeton WordNet 3.0** (English glosses and relations between senses): WordNet 3.0 Copyright 2006
+  by Princeton University. All rights reserved. Used under the WordNet license
+  (https://wordnet.princeton.edu/license-and-commercial-use), which is provided "as is", without warranties.
+- **Real Academia Española, *Diccionario de la lengua castellana*, 13th edition (Madrid, 1899)**: public
+  domain; OCR text of the Internet Archive's scan (https://archive.org/details/diccionariodela00acaduoft).
+
 The app's source code is not covered by this file. Add a LICENSE file at the
 repository root for the code.

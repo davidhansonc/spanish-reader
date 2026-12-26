@@ -1,5 +1,10 @@
 package app.spanishreader.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -140,4 +145,13 @@ val bookVector: ImageVector by lazy {
             verticalLineTo(20f)
         }
     }.build()
+}
+
+/** Open a web page in the browser. */
+fun Context.openWeb(url: String) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(this, "No browser to open the page with", Toast.LENGTH_SHORT).show()
+    }
 }
