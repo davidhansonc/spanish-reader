@@ -21,5 +21,22 @@ the same license. The grammatical analyses (tense, person) are computed by this
 project's pipeline/es_morph.py. pipeline/dict_extra.data adds a few entries written
 for this project, under the same license.
 
+# The news
+
+The app's News section fetches articles from these feeds to the phone, for personal reading.
+Nothing is republished: no article is stored in this repository or its releases.
+
+| source | license of its own texts |
+|---|---|
+| Pressenza (https://www.pressenza.com/es/) | Creative Commons 4.0 |
+| The Conversation (https://theconversation.com/es) | CC BY-ND 4.0 |
+| Global Voices (https://es.globalvoices.org) | CC BY 3.0 |
+| Agencia SINC (https://www.agenciasinc.es) | Creative Commons 4.0, crediting SINC |
+
+Each article shows its author, source, license and a link to the original. Pictures are left
+out, since they often have other terms. SINC also carries some agency (EFE) articles, which its
+license may not cover. Publishing the app would need another look at each site's rules (The
+Conversation, for one, doesn't allow republishing all its articles systematically).
+
 The app's source code is not covered by this file. Add a LICENSE file at the
 repository root for the code.

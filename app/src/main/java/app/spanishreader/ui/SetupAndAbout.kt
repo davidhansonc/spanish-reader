@@ -28,6 +28,7 @@ import app.spanishreader.LibraryViewModel
 import app.spanishreader.UpdateState
 import app.spanishreader.data.Library
 import app.spanishreader.data.LibraryManifest
+import app.spanishreader.data.NEWS_SOURCES
 
 /** Shown when no library is installed yet. */
 @Composable
@@ -113,6 +114,12 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
             Text(
                 "The texts have been split into chapters and paragraphs, and the Project Gutenberg " +
                     "header, footer and license text removed. This app is not affiliated with Project Gutenberg.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "News articles come straight from the feeds of " +
+                    NEWS_SOURCES.joinToString(", ") { "${it.name} (${it.license})" } +
+                    ", shown as text without their pictures. A few are reprints from agencies with their own terms.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(

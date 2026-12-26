@@ -244,7 +244,7 @@ fun ReaderScreen(
  * The paragraphs around a selection, for the AI to read it in context: the paragraph
  * containing the selection (or the top visible one) plus two on each side.
  */
-private fun contextAround(paragraphs: List<Paragraph>, selection: String, visibleIndex: Int): String {
+internal fun contextAround(paragraphs: List<Paragraph>, selection: String, visibleIndex: Int): String {
     val probe = selection.take(40)
     val hit = paragraphs.indexOfFirst { probe in it.text.replace('\n', ' ') }
     val center = if (hit >= 0) hit else visibleIndex.coerceIn(0, (paragraphs.size - 1).coerceAtLeast(0))
@@ -275,7 +275,7 @@ private fun Stanza(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
  * (a dialogue line or a short quoted verse) is kept as a line break.
  */
 @Composable
-private fun ProseBlock(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
+internal fun ProseBlock(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     Text(
         p.text,
@@ -291,7 +291,7 @@ private fun ProseBlock(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)
 
 /** A heading inside a chapter (a letter's opening, a scene title): centered, no indent. */
 @Composable
-private fun Subheading(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
+internal fun Subheading(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     Text(
         p.text,
@@ -306,7 +306,7 @@ private fun Subheading(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)
 }
 
 /** With [onWord], a tap on a word of this text reports the word (the Reference panel is open). */
-private fun Modifier.wordTaps(onWord: ((String) -> Unit)?, layout: Array<TextLayoutResult?>): Modifier =
+internal fun Modifier.wordTaps(onWord: ((String) -> Unit)?, layout: Array<TextLayoutResult?>): Modifier =
     if (onWord == null) this else pointerInput(onWord) {
         detectTapGestures { pos ->
             val l = layout[0] ?: return@detectTapGestures
