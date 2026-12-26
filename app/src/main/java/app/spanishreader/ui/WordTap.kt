@@ -25,7 +25,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -86,11 +86,19 @@ class WordTapState {
 
     internal class Block(val key: Any, val text: String) {
         var layout: TextLayoutResult? = null
-        var at: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
+        val place = Place()
+    }
+
+    /** Where a node is. Only a real move changes [at]: the card reads it while it is placed, which must not set off another layout. */
+    internal class Place {
+        private var node: LayoutCoordinates? = null
+        private var root by mutableStateOf(Offset.Zero)
+        val at: Offset? get() = root.takeIf { node?.isAttached == true }
+        fun set(c: LayoutCoordinates) { node = c; root = c.positionInRoot() }
     }
 
     internal val blocks = HashMap<Any, Block>()
-    internal var area: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
+    internal val area = Place()
 
     internal fun show(w: TappedWord) { card = w; marked = w }
 
@@ -103,19 +111,18 @@ class WordTapState {
     fun boundsOf(w: TappedWord): Rect? {
         val block = blocks[w.block] ?: return null
         val layout = block.layout ?: return null
-        val at = block.at?.takeIf { it.isAttached } ?: return null
-        val area = area?.takeIf { it.isAttached } ?: return null
+        val offset = (block.place.at ?: return null) - (area.at ?: return null)
         if (w.end > layout.layoutInput.text.length) return null
-        return wordRects(layout, w.start, w.end).first().translate(area.localPositionOf(at, Offset.Zero))
+        return wordRects(layout, w.start, w.end).first().translate(offset)
     }
 
     /** The word at [pos] of the area; null between lines and beside the text. */
     internal fun wordAt(pos: Offset, slop: Float): TappedWord? {
-        val area = area?.takeIf { it.isAttached } ?: return null
+        val origin = area.at ?: return null
         for (b in blocks.values) {
-            val at = b.at?.takeIf { it.isAttached } ?: continue
+            val at = b.place.at ?: continue
             val layout = b.layout ?: continue
-            val p = pos - area.localPositionOf(at, Offset.Zero)
+            val p = pos - (at - origin)
             if (p.y < 0 || p.y > layout.size.height) continue
             val range = wordRange(b.text, layout.getOffsetForPosition(p)) ?: continue
             if (wordRects(layout, range.first, range.last + 1).any { it.inflate(slop).contains(p) }) {
@@ -162,7 +169,7 @@ fun TapText(text: String, blockKey: Any, modifier: Modifier = Modifier, style: T
         style = style,
         onTextLayout = { block.layout = it },
         modifier = modifier
-            .onGloballyPositioned { block.at = it }
+            .onGloballyPositioned { block.place.set(it) }
             .drawBehind { drawWord(state.marked?.takeIf { it.block == blockKey }, block, highlight) },
     )
 }
@@ -208,7 +215,7 @@ fun WordTapArea(
 
     Box(
         modifier
-            .onGloballyPositioned { state.area = it }
+            .onGloballyPositioned { state.area.set(it) }
             .pointerInput(state) {
                 val slop = 5.dp.toPx()
                 awaitEachGesture {
