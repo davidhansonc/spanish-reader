@@ -399,6 +399,8 @@ internal fun posLabel(pos: String): String = when (pos) {
     "interj" -> "interjection"
     "art" -> "article"
     "num" -> "numeral"
-    "part" -> "particle"
+    "part", "particle" -> "particle"
+    "phrase" -> "phrase"
+    "abbrev" -> "abbreviation"
     else -> pos
 }

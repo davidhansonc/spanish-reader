@@ -64,7 +64,7 @@ It works offline, with no AI: for each word it shows the lemma and the grammatic
 spellings like *dixo* or *fué* through their modern form) and the Wiktionary entry. While
 it is open, tap any word in the text to look it up, or type a word in its box. Tap a lemma
 to look it up (← goes back). The panel sits over the bottom of the text; drag its handle to
-resize it (far down closes). It needs `dictionary.db`, downloaded once (about 14 MB) from the
+resize it (far down closes). It needs `dictionary.db`, downloaded once (about 30 MB) from the
 panel itself or from About.
 
 Tap a word in the text for a small card with its meaning and its parsing in that place
@@ -79,6 +79,26 @@ Select text for **Look up** (opens the panel with the selection), **Translate**,
 
 Translate, Parse and Define call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
+
+## Reference section
+
+**Reference** on the home screen (in the list, or the book icon in the top bar) opens the dictionaries and thesauruses
+on a screen of their own: type a word (suggestions appear as you type), and tap any synonym or
+lemma to go on to it; Back returns. The reader's panel has the same tabs:
+
+| tab | source |
+|---|---|
+| English | Wiktionary, with parsing |
+| Español | Wikcionario: definitions in Spanish, examples, etymology |
+| Academia 1899 | the Academy's *Diccionario de la lengua castellana*, 13th edition, for older words and senses; OCR text, with a link to the scanned page |
+| Thesaurus | OpenThesaurus-es, Spanish WordNet (synonyms, opposites, broader and narrower words by meaning), and the synonyms in Wikcionario and Wiktionary |
+| Online | the word in the Academy's current and historical dictionaries, WordReference, Wikcionario and Wiktionary, in the browser |
+
+All but the last work offline. An inflected word is looked up under its lemma. They are part of
+`dictionary.db` (about 30 MB to download): `pipeline/fetch_reference.py` downloads pinned versions of
+the sources and `pipeline/build_reference.py` adds them as the tables `sources` and `articles`
+(described in its header). The app treats those tables as optional, so an older `dictionary.db` keeps working
+and the tabs that need them offer the update.
 
 ## Anki cards
 

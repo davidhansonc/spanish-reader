@@ -1,5 +1,6 @@
 # Builds dictionary.db (offline Spanish-English dictionary and parser, from
-# Wiktionary via github.com/doozan/spanish_data) and publishes it to the
+# Wiktionary via github.com/doozan/spanish_data; plus the Reference section's other
+# dictionaries and thesauruses, see pipeline/build_reference.py) and publishes it to the
 # "library" release as dictionary.db.gz + dictionary-manifest.json, where the
 # app looks for it.
 name: Build dictionary
@@ -7,7 +8,12 @@ name: Build dictionary
 on:
   push:
     branches: [main]
-    paths: [pipeline/build_dict.py, pipeline/es_morph.py, pipeline/dict_extra.data]
+    paths:
+      - pipeline/build_dict.py
+      - pipeline/es_morph.py
+      - pipeline/dict_extra.data
+      - pipeline/fetch_reference.py
+      - pipeline/build_reference.py
   schedule:
     - cron: "41 11 3 * *"     # monthly: the 3rd at 11:41 UTC
   workflow_dispatch:
@@ -54,11 +60,25 @@ jobs:
 
       - name: Test the builder and parser
         if: steps.check.outputs.changed == 'true'
-        run: cd pipeline && python -m unittest tests.test_dict -v
+        run: cd pipeline && python -m unittest tests.test_dict tests.test_reference -v
 
       - name: Build dictionary
         if: steps.check.outputs.changed == 'true'
         run: python pipeline/build_dict.py corpora/spanish_data --out dist/dictionary.db
+
+      # Pinned versions, so they are downloaded once and kept.
+      - name: Keep the reference sources
+        if: steps.check.outputs.changed == 'true'
+        uses: actions/cache@v4
+        with:
+          path: corpora/reference
+          key: reference-${{ hashFiles('pipeline/fetch_reference.py') }}
+
+      - name: Add the other dictionaries and thesauruses
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          python pipeline/fetch_reference.py
+          python pipeline/build_reference.py dist/dictionary.db
 
       - name: Spot-check lookups
         if: steps.check.outputs.changed == 'true'

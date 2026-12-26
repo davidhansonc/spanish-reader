@@ -78,12 +78,12 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
             UpdateControls(vm, firstInstall = false)
 
             HorizontalDivider()
-            Text("Offline dictionary", style = MaterialTheme.typography.titleMedium)
+            Text("Dictionaries and thesauruses", style = MaterialTheme.typography.titleMedium)
             val dict = vm.dictionary
             if (dict == null) {
                 Text(
-                    "Look up (in the reader's selection menu) works without the internet once the " +
-                        "dictionary is downloaded.",
+                    "The Reference section and Look up work without the internet once the " +
+                        "dictionaries are downloaded.",
                 )
             } else {
                 val dictMeta = rememberQuery(dict) {
@@ -94,6 +94,10 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
                     "${dictMeta?.get("entries") ?: "—"} entries, ${dictMeta?.get("forms") ?: "—"} inflected forms",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                val sources = rememberQuery(dict) { dict.sources }.orEmpty()
+                sources.forEach {
+                    Text("${it.name}: ${"%,d".format(it.entries)} entries. ${it.license}.", style = MaterialTheme.typography.bodySmall)
+                }
             }
             UpdateControls(
                 state = vm.dictUpdate,
@@ -125,6 +129,11 @@ fun AboutScreen(library: Library, vm: LibraryViewModel, onBack: () -> Unit) {
             Text(
                 "Dictionary definitions and word forms from Wiktionary (en.wiktionary.org), " +
                     "CC BY-SA 4.0, as extracted by the spanish_data project (github.com/doozan/spanish_data). " +
+                    "Definitions in Spanish from Wikcionario (es.wiktionary.org), CC BY-SA 3.0. " +
+                    "Synonyms from OpenThesaurus-es, LGPL 2.1, and from the Spanish WordNet of the Multilingual " +
+                    "Central Repository 3.0, CC BY 3.0, with glosses from Princeton WordNet 3.0, " +
+                    "© 2006 Princeton University. The Academy's 1899 dictionary is in the public domain; its text " +
+                    "was read by machine from the Internet Archive's scan. " +
                     "The grammatical analyses are worked out by this app's own rules and can be wrong.",
                 style = MaterialTheme.typography.bodySmall,
             )
