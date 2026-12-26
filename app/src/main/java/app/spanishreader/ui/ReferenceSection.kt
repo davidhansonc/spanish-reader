@@ -50,9 +50,11 @@ import app.spanishreader.data.DictEntry
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.LookupResult
 import app.spanishreader.data.ONLINE_SOURCES
+import app.spanishreader.data.Reading
 import app.spanishreader.data.RefSense
 import app.spanishreader.data.Sense
 import app.spanishreader.data.academyScanUrl
+import app.spanishreader.data.posLabel
 
 /** The Reference section's views of a word. */
 enum class ReferenceTab(val label: String) {
@@ -164,10 +166,13 @@ fun ReferenceBody(
     query: String,
     onLookup: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The reading the tap card gave [query]: marked "here" in the English tab, which then opens first. */
+    here: Reading? = null,
     whenBlank: @Composable () -> Unit,
 ) {
     var tab by remember {
-        mutableStateOf(ReferenceTab.entries.firstOrNull { it.name == vm.prefs.referenceTab } ?: ReferenceTab.English)
+        val last = ReferenceTab.entries.firstOrNull { it.name == vm.prefs.referenceTab }
+        mutableStateOf(if (here != null || last == null) ReferenceTab.English else last)
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (dict != null && query.isNotBlank()) {
@@ -193,7 +198,7 @@ fun ReferenceBody(
                 when {
                     dict == null -> MissingDictionary(vm)
                     query.isBlank() -> whenBlank()
-                    else -> FoundWords(dict, vm, query, tab, onLookup)
+                    else -> FoundWords(dict, vm, query, tab, onLookup, here)
                 }
             }
         }
@@ -201,7 +206,14 @@ fun ReferenceBody(
 }
 
 @Composable
-private fun FoundWords(dict: Dictionary, vm: LibraryViewModel, query: String, tab: ReferenceTab, onLookup: (String) -> Unit) {
+private fun FoundWords(
+    dict: Dictionary,
+    vm: LibraryViewModel,
+    query: String,
+    tab: ReferenceTab,
+    onLookup: (String) -> Unit,
+    here: Reading?,
+) {
     val hasSources = rememberQuery(dict) { dict.sources.isNotEmpty() } ?: return
     if (!hasSources && tab in listOf(ReferenceTab.Spanish, ReferenceTab.Academy, ReferenceTab.Thesaurus)) {
         return OldDictionary(vm)
@@ -222,7 +234,7 @@ private fun FoundWords(dict: Dictionary, vm: LibraryViewModel, query: String, ta
     shown.forEachIndexed { i, f ->
         if (i > 0) HorizontalDivider()
         when (tab) {
-            ReferenceTab.English -> WordResult(f.result, showWord = true, onLookup = onLookup)
+            ReferenceTab.English -> WordResult(f.result, showWord = true, onLookup = onLookup, here = here)
             ReferenceTab.Spanish -> Articles(f, f.from(Article.WIKCIONARIO)) { WikcionarioArticle(it, onLookup) }
             ReferenceTab.Academy -> {
                 val entries = f.from(Article.ACADEMY_1899)

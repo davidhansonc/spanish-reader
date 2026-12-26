@@ -1,6 +1,5 @@
 package app.spanishreader.ui
 
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
@@ -15,10 +14,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextLayoutResult
 import app.spanishreader.data.Bookmark
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,6 +62,7 @@ import app.spanishreader.data.Vocab
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
 import app.spanishreader.data.Paragraph
+import app.spanishreader.data.Reading
 import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
@@ -86,6 +85,10 @@ fun ReaderScreen(
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
     // The Reference panel: null = closed, else the word(s) looked up ("" = open, nothing yet).
     var reference by rememberSaveable { mutableStateOf<String?>(null) }
+    // The word tapped in the text, and the reading its card gave, which the panel marks as the one meant here.
+    val taps = remember { WordTapState() }
+    var here by remember { mutableStateOf<Reading?>(null) }
+    fun refer(text: String?, reading: Reading? = null) { reference = text; here = reading }
     var menu by remember { mutableStateOf(false) }
     var ankiWord by remember { mutableStateOf<AnkiWordTarget?>(null) }
     var wordsToAnki by rememberSaveable { mutableStateOf(false) }
@@ -93,7 +96,7 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     /** The paragraph on the reading line (the top of the screen): what the bookmark button marks. */
-    var here by remember { mutableStateOf<Paragraph?>(null) }
+    var topParagraph by remember { mutableStateOf<Paragraph?>(null) }
 
     val title = ctx?.let {
         if (it.work.chapterCount > 1) "${it.work.displayTitle} · ${it.chapter.fullLabel}" else it.work.displayTitle
@@ -105,7 +108,7 @@ fun ReaderScreen(
         onBack = onBack,
         snackbarHost = { SnackbarHost(snack) },
         actions = {
-            val h = here
+            val h = topParagraph
             if (ctx != null && h != null) {
                 val mark = bookmarks.find(ctx.work.key, ctx.chapter.ref, h.n)
                 fun tell(msg: String, undo: () -> Unit) = scope.launch {
@@ -133,7 +136,7 @@ fun ReaderScreen(
             }
             if (ctx != null) {
                 // The Reference panel: offline dictionary and parsing, as in the Greek reader.
-                IconButton(onClick = { reference = if (reference == null) "" else null }) {
+                IconButton(onClick = { taps.close(); refer(if (reference == null) "" else null) }) {
                     Icon(bookVector, contentDescription = "Reference: dictionary and parsing")
                 }
             }
@@ -191,7 +194,7 @@ fun ReaderScreen(
                     ?: listState.firstVisibleItemIndex.coerceAtMost(paragraphs.size - 1)
             }
                 .distinctUntilChanged()
-                .collect { i -> here = paragraphs.getOrNull(i) }
+                .collect { i -> topParagraph = paragraphs.getOrNull(i) }
         }
 
         // Selecting text offers Look up / Translate / Parse / Define (see SelectionToolbar.kt).
@@ -216,17 +219,29 @@ fun ReaderScreen(
         val toolbar = remember(view, paragraphs) {
             ReaderTextToolbar(
                 view,
-                onLookup = { text -> reference = text },
+                onLookup = { text -> taps.close(); refer(text) },
                 onAiAction = { action, text ->
                     aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
                 onAnki = ::toAnki,
             )
         }
-        // While the Reference panel is open, a tap on a word looks it up, and the text can scroll clear of the panel.
-        val onWord: ((String) -> Unit)? = if (reference != null) { w -> reference = w } else null
-        val panelSpace = if (reference != null) (LocalConfiguration.current.screenHeightDp * prefs.referenceHeight).dp else 0.dp
+        // While the Reference panel is open, the text can scroll clear of it.
+        val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+        val panelSpace = if (reference != null) screenHeight * prefs.referenceHeight else 0.dp
         Box(Modifier.fillMaxSize()) {
+        WordTapArea(
+            state = taps,
+            dict = vm.dictionary,
+            enabled = prefs.tapWords,
+            referenceOpen = reference != null,
+            selecting = { toolbar.status == TextToolbarStatus.Shown },
+            onReference = { w, gloss ->
+                refer(w.word, gloss?.reading)
+                scope.launch { listState.keepAbovePanel(taps.boundsOf(w), prefs.referenceHeight, density) }
+            },
+            contentPadding = padding,
+        ) {
         CompositionLocalProvider(LocalTextToolbar provides toolbar) { SelectionContainer {
             LazyColumn(
                 state = listState,
@@ -240,9 +255,9 @@ fun ReaderScreen(
             ) {
                 itemsIndexed(paragraphs, key = { _, p -> p.id }) { _, p ->
                     when {
-                        p.isVerse -> Stanza(p, fontSize, onWord)
-                        p.isHeading -> Subheading(p, fontSize, onWord)
-                        else -> ProseBlock(p, fontSize, onWord)
+                        p.isVerse -> Stanza(p, fontSize)
+                        p.isHeading -> Subheading(p, fontSize)
+                        else -> ProseBlock(p, fontSize)
                     }
                 }
                 item {
@@ -254,16 +269,18 @@ fun ReaderScreen(
                 }
             }
         } }
+        }
 
         reference?.let { text -> Box(Modifier.padding(top = padding.calculateTopPadding())) {
             ReferencePanel(
                 query = text,
                 vm = vm,
-                onQuery = { reference = it },
+                here = here,
+                onQuery = { taps.close(); refer(it) },
                 onAskAi = { action ->
                     aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
-                onDismiss = { reference = null },
+                onDismiss = { refer(null) },
                 onAnki = ::toAnki,
             )
         } }
@@ -315,15 +332,16 @@ internal fun placesOf(word: String, paragraphs: List<Paragraph>, visible: List<I
 
 /** Poetry: one stanza per paragraph, every line break kept, a blank line between stanzas. */
 @Composable
-private fun Stanza(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    Text(
+private fun Stanza(p: Paragraph, fontSize: Float) {
+    TapText(
         p.text,
-        onTextLayout = { layout[0] = it },
-        fontFamily = ReaderFont,
-        fontSize = fontSize.sp,
-        lineHeight = (fontSize * 1.45f).sp,
-        modifier = Modifier.padding(start = 8.dp, bottom = (fontSize * 0.9f).dp).wordTaps(onWord, layout),
+        blockKey = p.id,
+        style = LocalTextStyle.current.copy(
+            fontFamily = ReaderFont,
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize * 1.45f).sp,
+        ),
+        modifier = Modifier.padding(start = 8.dp, bottom = (fontSize * 0.9f).dp),
     )
 }
 
@@ -332,54 +350,35 @@ private fun Stanza(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
  * (a dialogue line or a short quoted verse) is kept as a line break.
  */
 @Composable
-internal fun ProseBlock(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    Text(
+internal fun ProseBlock(p: Paragraph, fontSize: Float) {
+    TapText(
         p.text,
-        onTextLayout = { layout[0] = it },
-        fontFamily = ReaderFont,
-        fontSize = fontSize.sp,
-        lineHeight = (fontSize * 1.5f).sp,
-        textAlign = TextAlign.Start,
-        style = LocalTextStyle.current.copy(textIndent = TextIndent(firstLine = 1.5.em)),
-        modifier = Modifier.padding(bottom = (fontSize * 0.5f).dp).wordTaps(onWord, layout),
+        blockKey = p.id,
+        style = LocalTextStyle.current.copy(
+            fontFamily = ReaderFont,
+            fontSize = fontSize.sp,
+            lineHeight = (fontSize * 1.5f).sp,
+            textAlign = TextAlign.Start,
+            textIndent = TextIndent(firstLine = 1.5.em),
+        ),
+        modifier = Modifier.padding(bottom = (fontSize * 0.5f).dp),
     )
 }
 
 /** A heading inside a chapter (a letter's opening, a scene title): centered, no indent. */
 @Composable
-internal fun Subheading(p: Paragraph, fontSize: Float, onWord: ((String) -> Unit)?) {
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    Text(
+internal fun Subheading(p: Paragraph, fontSize: Float) {
+    TapText(
         p.text,
-        onTextLayout = { layout[0] = it },
-        fontFamily = ReaderFont,
-        fontSize = (fontSize * 0.95f).sp,
-        fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = (fontSize * 0.5f).dp, bottom = (fontSize * 0.75f).dp)
-            .wordTaps(onWord, layout),
+        blockKey = p.id,
+        style = LocalTextStyle.current.copy(
+            fontFamily = ReaderFont,
+            fontSize = (fontSize * 0.95f).sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        ),
+        modifier = Modifier.fillMaxWidth().padding(top = (fontSize * 0.5f).dp, bottom = (fontSize * 0.75f).dp),
     )
-}
-
-/** With [onWord], a tap on a word of this text reports the word (the Reference panel is open). */
-internal fun Modifier.wordTaps(onWord: ((String) -> Unit)?, layout: Array<TextLayoutResult?>): Modifier =
-    if (onWord == null) this else pointerInput(onWord) {
-        detectTapGestures { pos ->
-            val l = layout[0] ?: return@detectTapGestures
-            wordAt(l.layoutInput.text.text, l.getOffsetForPosition(pos))?.let(onWord)
-        }
-    }
-
-/** The word around offset [i0] of [t] (letters, with any combining accents), or null. */
-internal fun wordAt(t: String, i0: Int): String? {
-    fun isW(c: Char) = Character.isLetter(c) || Character.getType(c) == Character.NON_SPACING_MARK.toInt()
-    var i = i0.coerceIn(0, t.length)
-    if (i >= t.length || !isW(t[i])) { if (i > 0 && isW(t[i - 1])) i-- else return null }
-    var a = i; var b = i + 1
-    while (a > 0 && isW(t[a - 1])) a--
-    while (b < t.length && isW(t[b])) b++
-    return t.substring(a, b)
 }
 
 @Composable

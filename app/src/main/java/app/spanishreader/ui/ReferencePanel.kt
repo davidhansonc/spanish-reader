@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -59,7 +60,9 @@ import app.spanishreader.data.Analysis
 import app.spanishreader.data.DictEntry
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.LookupResult
+import app.spanishreader.data.Reading
 import app.spanishreader.data.Sense
+import app.spanishreader.data.posLabel
 
 /**
  * The Reference panel (the reading screen's book icon, or "Look up" in the selection menu), as in the Greek
@@ -75,6 +78,8 @@ fun ReferencePanel(
     onQuery: (String) -> Unit,
     onAskAi: ((AiAction) -> Unit)?,
     onDismiss: () -> Unit,
+    /** The reading the tap card gave [query] where it stands in the text: shown first and marked "here". */
+    here: Reading? = null,
     onAnki: ((String) -> Unit)? = null,       // make cards of the word shown
 ) {
     // Words reached by tapping lemmas; the last is on screen. Starts again with each new query.
@@ -136,6 +141,7 @@ fun ReferencePanel(
                     query = shown,
                     onLookup = { stack.add(it) },
                     modifier = Modifier.weight(1f),
+                    here = here.takeIf { stack.size == 1 },
                 ) {
                     Text(
                         "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish word above.",
@@ -209,7 +215,7 @@ internal fun MissingDictionary(vm: LibraryViewModel) {
 }
 
 @Composable
-internal fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -> Unit) {
+internal fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -> Unit, here: Reading? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showWord) {
             Text(r.word, fontFamily = ReaderFont, style = MaterialTheme.typography.titleLarge)
@@ -223,8 +229,16 @@ internal fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -
         }
         // Show each entry once: a word that is its own lemma (casa) appears as a headword.
         val shown = HashSet<Pair<String, String>>()
-        r.analyses.forEach { a ->
-            AnalysisBlock(a, onLookup)
+        fun meant(lemma: String, pos: String) = here != null && lemma == here.lemma && pos == here.pos
+        // The word as its own headword (casa) is the one meant: it goes before what else the form can be (casar).
+        val headword = r.headwords.firstOrNull { meant(it.word, it.pos) }
+            ?.takeIf { r.analyses.none { a -> meant(a.lemma, a.pos) } }
+        if (headword != null) {
+            shown.add(headword.word to headword.pos)
+            EntryBlock(headword, showWord = true, here = true)
+        }
+        r.analyses.sortedByDescending { meant(it.lemma, it.pos) }.forEach { a ->
+            AnalysisBlock(a, onLookup, hereTag = here?.tag?.takeIf { meant(a.lemma, a.pos) })
             a.entries.forEach { e ->
                 if (shown.add(e.word to e.pos)) EntryBlock(e, showWord = false)
             }
@@ -236,7 +250,7 @@ internal fun WordResult(r: LookupResult, showWord: Boolean, onLookup: (String) -
 }
 
 @Composable
-private fun AnalysisBlock(a: Analysis, onLookup: (String) -> Unit) {
+private fun AnalysisBlock(a: Analysis, onLookup: (String) -> Unit, hereTag: String? = null) {
     val text = buildAnnotatedString {
         val written = if (a.clitics.isEmpty()) a.form else (listOf(a.form) + a.clitics).joinToString(" + ")
         withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(written) }
@@ -255,18 +269,32 @@ private fun AnalysisBlock(a: Analysis, onLookup: (String) -> Unit) {
         )
         if (a.tags.isNotEmpty()) {
             a.tags.split("; ").forEach { tag ->
-                Text(tag, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    buildAnnotatedString {
+                        if (tag == hereTag) hereMark()
+                        append(tag)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
             }
         }
     }
 }
 
+/** Marks the reading that fits the place the word was tapped in. */
 @Composable
-private fun EntryBlock(e: DictEntry, showWord: Boolean) {
+private fun AnnotatedString.Builder.hereMark() {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) { append("here ") }
+}
+
+@Composable
+private fun EntryBlock(e: DictEntry, showWord: Boolean, here: Boolean = false) {
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(start = 8.dp)) {
             Text(
                 buildAnnotatedString {
+                    if (here) hereMark()
                     if (showWord) {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(e.word) }
                         append("  ")
@@ -305,24 +333,6 @@ private fun SenseText(number: String, s: Sense, indent: Int = 0) {
         modifier = Modifier.padding(start = (indent * 16).dp),
     )
     s.sub.forEachIndexed { i, sub -> SenseText("${'a' + i})", sub, indent + 1) }
-}
-
-internal fun posLabel(pos: String): String = when (pos) {
-    "n" -> "noun"
-    "v" -> "verb"
-    "adj" -> "adjective"
-    "adv" -> "adverb"
-    "prop" -> "proper noun"
-    "prep" -> "preposition"
-    "pron" -> "pronoun"
-    "conj" -> "conjunction"
-    "interj" -> "interjection"
-    "art" -> "article"
-    "num" -> "numeral"
-    "part", "particle" -> "particle"
-    "phrase" -> "phrase"
-    "abbrev" -> "abbreviation"
-    else -> pos
 }
 
 internal fun genderLabel(g: String?): String? = when (g) {

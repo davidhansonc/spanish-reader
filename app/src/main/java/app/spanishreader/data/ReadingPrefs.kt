@@ -29,6 +29,11 @@ class ReadingPrefs(context: Context) {
         get() = prefs.getString("reference_tab", "") ?: ""
         set(v) = prefs.edit().putString("reference_tab", v).apply()
 
+    /** Tap a word in the text for a card with its meaning and parsing. */
+    var tapWords: Boolean
+        get() = prefs.getBoolean("tap_words", true)
+        set(v) = prefs.edit().putBoolean("tap_words", v).apply()
+
     data class Position(val n: Int)
     data class LastRead(val workKey: String, val chapterRef: String?, val label: String)
 

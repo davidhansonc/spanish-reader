@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.spanishreader.data.AiClient
 import app.spanishreader.data.AiSettings
 import app.spanishreader.data.KeysBackup
+import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +51,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     ai: AiSettings,
     backup: KeysBackup,
+    prefs: ReadingPrefs,
     bookmarkSyncError: String? = null,
     onBack: () -> Unit,
 ) {
@@ -77,6 +81,25 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text("Reading", style = MaterialTheme.typography.titleMedium)
+            var tapWords by remember { mutableStateOf(prefs.tapWords) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = tapWords, onValueChange = { tapWords = it; prefs.tapWords = it }, role = Role.Switch),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Tap a word for its meaning")
+                    Text(
+                        "Shows a small card with the word’s meaning and parsing. Tap the card for the full entry.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = tapWords, onCheckedChange = null)
+            }
+
+            HorizontalDivider()
             Text("AI help (Translate, Parse, Define)", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Select text in the reader to translate, parse or define it with Claude. " +
