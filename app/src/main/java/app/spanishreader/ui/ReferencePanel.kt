@@ -84,6 +84,7 @@ fun ReferencePanel(
 ) {
     // Words reached by tapping lemmas; the last is on screen. Starts again with each new query.
     val stack = remember(query) { mutableStateListOf(query) }
+    var typed by remember { mutableStateOf("") }      // a typed word may be English; a tapped one isn't
     val dict = vm.dictionary
     val prefs = vm.prefs
     val colors = MaterialTheme.colorScheme
@@ -130,7 +131,7 @@ fun ReferencePanel(
                         IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                     }
                 }
-                WordInput(query, onQuery = onQuery)
+                WordInput(query, onQuery = { typed = it; onQuery(it) })
                 if (stack.size > 1) {
                     TextButton(onClick = { stack.removeAt(stack.lastIndex) }) { Text("← ${stack[stack.lastIndex - 1].take(24)}") }
                 }
@@ -142,9 +143,10 @@ fun ReferencePanel(
                     onLookup = { stack.add(it) },
                     modifier = Modifier.weight(1f),
                     here = here.takeIf { stack.size == 1 },
+                    maybeEnglish = shown == typed,
                 ) {
                     Text(
-                        "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish word above.",
+                        "Tap a word in the text to see its parsing and dictionary entries, or type a Spanish or English word above.",
                         color = colors.onSurfaceVariant,
                     )
                 }
@@ -165,7 +167,7 @@ fun ReferencePanel(
     }
 }
 
-/** The word box: type a Spanish word (or a few) and look it up. */
+/** The word box: type a Spanish or English word (or a few) and look it up. */
 @Composable
 internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuery: (String) -> Unit) {
     var text by remember(query) { mutableStateOf(query.trim()) }
@@ -176,7 +178,7 @@ internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuer
             value = text,
             onValueChange = { text = it; onType?.invoke(it) },
             singleLine = true,
-            placeholder = { Text("Spanish word") },
+            placeholder = { Text("Spanish or English word") },
             textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = ReaderFont),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,

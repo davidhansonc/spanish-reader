@@ -6,6 +6,7 @@ Source: Wiktionary's Spanish entries as extracted by github.com/doozan/spanish_d
 (CC BY-SA, updated about monthly):
   es-en.data       every Spanish headword with its senses, gender, etymology
   es_allforms.csv  every inflected form -> its lemma(s)
+  frequency.csv    how common each lemma is (ranks the English to Spanish search)
 es_morph.py names each form's place in the paradigm (dijo: decir, preterite,
 3rd person singular).
 
@@ -24,6 +25,7 @@ Schema (schema_version 1):
             through (dixo -> via dijo -> decir); '' otherwise
   Forms that are a listed verb form plus attached pronouns (dámelo) are left
   out; the app splits the pronouns off with the same rules as es_morph.split_clitics.
+  english, english_forms: the English to Spanish search, see english_index.py.
 """
 from __future__ import annotations
 
@@ -40,6 +42,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import english_index  # noqa: E402
 import es_morph as M  # noqa: E402
 
 SCHEMA_VERSION = 1
@@ -268,6 +271,7 @@ def build(src: Path, out: Path):
         (pk + (tagsets[tags],) for pk, tags in rows.values()),
     )
     con.execute("CREATE INDEX entries_key ON entries(key)")
+    stats.update(english_index.add(con, english_index.read_frequency(src / "frequency.csv")))
     try:
         commit = subprocess.run(["git", "-C", str(src), "log", "-1", "--format=%h %cs"],
                                 capture_output=True, text=True, check=True).stdout.strip()
