@@ -37,11 +37,12 @@ dictionary.db also holds, in its `articles` table, each kept as its own source:
 
 # The news
 
-The app's News section fetches articles from these feeds to the phone, for personal reading.
+The app's News section fetches articles from these sites to the phone, for personal reading.
 Nothing is republished: no article is stored in this repository or its releases.
 
 | source | license of its own texts |
 |---|---|
+| Democracy Now! en Español (https://www.democracynow.org/es) | CC BY-NC-ND 3.0 US |
 | Pressenza (https://www.pressenza.com/es/) | Creative Commons 4.0 |
 | The Conversation (https://theconversation.com/es) | CC BY-ND 4.0 |
 | Global Voices (https://es.globalvoices.org) | CC BY 3.0 |
