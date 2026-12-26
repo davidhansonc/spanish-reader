@@ -32,6 +32,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,6 +71,7 @@ import app.spanishreader.data.Sense
  * bottom of the text without blocking it: tapping a word in the text looks that word up, and a word can be
  * typed. Tapping a lemma looks it up (← returns). Drag the handle to resize (far down closes); Back closes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReferencePanel(
     query: String,
@@ -76,6 +79,7 @@ fun ReferencePanel(
     onQuery: (String) -> Unit,
     onAskAi: ((AiAction) -> Unit)?,
     onDismiss: () -> Unit,
+    onAnki: ((String) -> Unit)? = null,       // make cards of the word shown
 ) {
     // Words reached by tapping lemmas; the last is on screen. Starts again with each new query.
     val stack = remember(query) { mutableStateListOf(query) }
@@ -155,10 +159,16 @@ fun ReferencePanel(
                         }
                     }
                 }
-                if (onAskAi != null && stack.last().isNotBlank()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onAskAi(AiAction.Parse) }) { Text("Parse with AI") }
-                        OutlinedButton(onClick = { onAskAi(AiAction.Translate) }) { Text("Translate with AI") }
+                if (stack.last().isNotBlank()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val word = stack.last().trim()
+                        if (onAnki != null && dict != null && word.all { it.isLetter() }) {
+                            OutlinedButton(onClick = { onAnki(word) }) { Text("+ Anki") }
+                        }
+                        if (onAskAi != null) {
+                            OutlinedButton(onClick = { onAskAi(AiAction.Parse) }) { Text("Parse with AI") }
+                            OutlinedButton(onClick = { onAskAi(AiAction.Translate) }) { Text("Translate with AI") }
+                        }
                     }
                 }
                 Text(
@@ -205,7 +215,7 @@ private fun lookUpWords(dict: Dictionary, text: String): List<LookupResult> =
         .toList()
 
 @Composable
-private fun MissingDictionary(vm: LibraryViewModel) {
+internal fun MissingDictionary(vm: LibraryViewModel) {
     LaunchedEffect(Unit) {
         if (vm.dictUpdate == UpdateState.Idle) vm.checkDictionary()
     }
@@ -319,7 +329,7 @@ private fun SenseText(number: String, s: Sense, indent: Int = 0) {
     s.sub.forEachIndexed { i, sub -> SenseText("${'a' + i})", sub, indent + 1) }
 }
 
-private fun posLabel(pos: String): String = when (pos) {
+internal fun posLabel(pos: String): String = when (pos) {
     "n" -> "noun"
     "v" -> "verb"
     "adj" -> "adjective"
@@ -335,7 +345,7 @@ private fun posLabel(pos: String): String = when (pos) {
     else -> pos
 }
 
-private fun genderLabel(g: String?): String? = when (g) {
+internal fun genderLabel(g: String?): String? = when (g) {
     null, "" -> null
     "m" -> "masculine"
     "f" -> "feminine"

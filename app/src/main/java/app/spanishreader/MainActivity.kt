@@ -1,5 +1,6 @@
 package app.spanishreader
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.spanishreader.data.PlaceLink
 import app.spanishreader.ui.AppNav
 import app.spanishreader.ui.SpanishReaderTheme
 import app.spanishreader.ui.SetupScreen
@@ -22,6 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openLink(intent)
         setContent {
             SpanishReaderTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -37,5 +40,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLink(intent)
+    }
+
+    /** spanishreader://open?...: the reference on an Anki card (see AppNav). */
+    private fun openLink(intent: Intent) {
+        // Reopened from Recents, the app gets its last intent again.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.data?.let { PlaceLink.parse(it.toString()) }?.let { vm.link = it }
     }
 }
