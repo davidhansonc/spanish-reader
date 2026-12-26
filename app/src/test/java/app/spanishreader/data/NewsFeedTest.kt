@@ -79,6 +79,25 @@ class NewsFeedTest {
         ),
     )
 
+    /** As in SINC's feed: a pull quote's share script without its tag, then a related article's author. */
+    @Test fun leavesOutLooseScriptAndRelatedAuthor() = assertEquals(
+        listOf("p:Uno, según Eva.", "p:Dos"),
+        texts(
+            """<p>Uno, según <a href="https://www.agenciasinc.es/Autor/Eva">Eva</a>.</p><p class="texto_destacado_central_p">Cita</p>
+            (function () { const f = t => t; })();
+            <a href="/x" class="small_fotoderecha_titulo"><h3 class="small_fotoderecha_titulo">Otro</h3></a>
+            <a href="https://www.agenciasinc.es/Autor/SINC"> SINC </a>
+            <p>Dos</p><p>¿Quiere recibir más artículos como este? Suscríbase</p>""",
+        ),
+    )
+
+    @Test fun leavesOutEnglishArticles() {
+        fun feed(text: String) = """<rss><channel><item><title>T</title><link>https://example.org/a</link>
+            <pubDate>Thu, 17 Dec 2026 09:00:03 +0100</pubDate><description>$text</description></item></channel></rss>"""
+        assertEquals(0, parseFeed(feed("This is the history of trade in the ancient world."), "conversation").size)
+        assertEquals(1, parseFeed(feed("Esta es la historia del comercio en el mundo antiguo."), "conversation").size)
+    }
+
     @Test fun entitiesAndStrayMarkup() = assertEquals(
         listOf("p:¿Qué? 3 < 5 & «sí» 😀 &foo;"),
         texts("<p>&iquest;Qu&eacute;? 3 < 5 &amp; &laquo;s&#237;&raquo; &#x1F600; &foo;</p><p>&nbsp;</p>"),

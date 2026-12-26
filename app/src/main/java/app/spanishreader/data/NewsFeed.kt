@@ -50,7 +50,7 @@ data class NewsArticle(
     val paragraphs: List<Paragraph>,
 )
 
-/** Reads an RSS 2.0 or Atom feed. Items without a title, web address, date or text are left out. */
+/** Reads an RSS 2.0 or Atom feed. Items without a title, web address, date or text, or not in Spanish, are left out. */
 fun parseFeed(xml: String, source: String): List<NewsArticle> {
     // No feed needs a DOCTYPE, and refusing one rules out entity tricks.
     if (xml.contains("<!DOCTYPE", ignoreCase = true)) throw IOException("Not a news feed")
@@ -84,9 +84,20 @@ private fun readItem(item: Element, source: String): NewsArticle? {
     val body = articleParagraphs(item.text("encoded").ifEmpty { item.text("content") })
         .dropLastWhile { it.text == author }           // Pressenza ends with the author's name
         .ifEmpty { listOf(summary).filter { it.isNotEmpty() }.map { Paragraph(1, 1, 'p', it) } }
-    if (body.isEmpty()) return null
+    if (body.isEmpty() || !isSpanish(body)) return null
     return NewsArticle(source, link, title, author, published, summary, body)
 }
+
+private val SPANISH_WORDS = setOf("de", "la", "que", "el", "en", "los", "las", "del", "una", "por", "con")
+private val ENGLISH_WORDS = setOf("the", "of", "and", "to", "is", "in", "that", "for", "with", "are", "on")
+
+/** The Conversation's Spanish feed has the odd article in English. */
+private fun isSpanish(body: List<Paragraph>): Boolean {
+    val words = body.flatMap { it.text.lowercase().split(NOT_LETTERS) }
+    return words.count { it in SPANISH_WORDS } >= words.count { it in ENGLISH_WORDS }
+}
+
+private val NOT_LETTERS = Regex("[^\\p{L}]+")
 
 private fun Element.name(): String = localName ?: tagName
 
@@ -120,8 +131,12 @@ private val SKIPPED = setOf(
 )
 /** Left out by class: captions, Global Voices' credits, SINC's pull quotes, share icons and related-article boxes. */
 private val SKIPPED_CLASSES = listOf(
-    "wp-caption", "gv-rss-footer", "post-gallery", "texto_destacado", "icones_articulo", "copy-link", "small_fotoderecha",
+    "wp-caption", "gv-rss-footer", "post-gallery", "texto_destacado", "icones_articulo", "copy-link", "small_fotoderecha", "originally-published",
 )
+/** Left out by how a paragraph starts: links to other articles, newsletter notices, and code SINC leaves in its text. */
+private val SKIPPED_STARTS = listOf("Leer más:", "¿Quiere recibir ", "(function")
+/** The author of a related article, which SINC leaves loose after its box. */
+private const val SINC_AUTHOR = "agenciasinc.es/Autor/"
 
 /**
  * The text of an article's HTML as reader paragraphs: 'h' for headings, 'p' for the rest,
@@ -139,7 +154,7 @@ fun articleParagraphs(html: String): List<Paragraph> {
             .split('\n').joinToString("\n") { it.replace(SPACES, " ").trim() }
             .replace(BLANK_LINES, "\n").trim()
         sb.setLength(0)
-        if (text.any { it.isLetterOrDigit() } && !text.startsWith("Leer más:")) {
+        if (text.any { it.isLetterOrDigit() } && SKIPPED_STARTS.none { text.startsWith(it) }) {
             val n = out.size + 1
             out += Paragraph(n.toLong(), n, kind, text)
         }
@@ -179,7 +194,9 @@ fun articleParagraphs(html: String): List<Paragraph> {
                 continue
             }
         }
-        if (!closing && !void && (name in SKIPPED || classOf(tag).let { c -> SKIPPED_CLASSES.any { it in c } })) {
+        val skip = name in SKIPPED || classOf(tag).let { c -> SKIPPED_CLASSES.any { it in c } } ||
+            (name == "a" && SINC_AUTHOR in tag && sb.isBlank())
+        if (!closing && !void && skip) {
             if (name in BLOCKS || name == "figure") flush()
             if (name == "script" || name == "style") {
                 // Their content isn't markup.
