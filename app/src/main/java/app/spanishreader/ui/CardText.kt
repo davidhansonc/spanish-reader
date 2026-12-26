@@ -3,6 +3,7 @@ package app.spanishreader.ui
 import app.spanishreader.data.DictEntry
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.VocabWord
+import app.spanishreader.data.posLabel
 import java.util.Locale
 
 /** Short English meanings and grammar lines for cards, from the offline dictionary. */

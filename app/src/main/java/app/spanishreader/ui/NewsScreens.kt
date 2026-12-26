@@ -31,6 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.TextToolbarStatus
+import app.spanishreader.data.Reading
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -177,8 +181,12 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
     var fontSize by remember { mutableFloatStateOf(prefs.fontSize) }
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
     var reference by rememberSaveable { mutableStateOf<String?>(null) }   // as in ReaderScreen
-    var ankiWord by remember { mutableStateOf<AnkiWordTarget?>(null) }
+    val taps = remember { WordTapState() }
+    var here by remember { mutableStateOf<Reading?>(null) }
+    fun refer(text: String?, reading: Reading? = null) { reference = text; here = reading }
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    var ankiWord by remember { mutableStateOf<AnkiWordTarget?>(null) }
     val snack = remember { SnackbarHostState() }
     val source = article?.let(::sourceOf)
 
@@ -187,7 +195,7 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
         onBack = onBack,
         snackbarHost = { SnackbarHost(snack) },
         actions = {
-            IconButton(onClick = { reference = if (reference == null) "" else null }) {
+            IconButton(onClick = { taps.close(); refer(if (reference == null) "" else null) }) {
                 Icon(bookVector, contentDescription = "Reference: dictionary and parsing")
             }
             TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
@@ -225,15 +233,25 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
         val toolbar = remember(view, article) {
             ReaderTextToolbar(
                 view,
-                onLookup = { text -> reference = text },
+                onLookup = { text -> taps.close(); refer(text) },
                 onAiAction = { action, text -> aiTarget = AiTarget(action, text, context(text), cited) },
                 onAnki = ::toAnki,
             )
         }
-        val onWord: ((String) -> Unit)? = if (reference != null) { w -> reference = w } else null
         val panelSpace = if (reference != null) (LocalConfiguration.current.screenHeightDp * prefs.referenceHeight).dp else 0.dp
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalTextToolbar provides toolbar) {
+            WordTapArea(
+                state = taps,
+                dict = vm.dictionary,
+                enabled = prefs.tapWords,
+                referenceOpen = reference != null,
+                selecting = { toolbar.status == TextToolbarStatus.Shown },
+                onReference = { w, gloss ->
+                    refer(w.word, gloss?.reading)
+                    scope.launch { listState.keepAbovePanel(taps.boundsOf(w), prefs.referenceHeight, density) }
+                },
+                contentPadding = padding,
+            ) { CompositionLocalProvider(LocalTextToolbar provides toolbar) {
                 SelectionContainer {
                     LazyColumn(
                         state = listState,
@@ -245,22 +263,23 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
                             bottom = padding.calculateBottomPadding() + 24.dp + panelSpace,
                         ),
                     ) {
-                        item(key = "head") { ArticleHead(article, fontSize, onWord) }
+                        item(key = "head") { ArticleHead(article, fontSize) }
                         items(paragraphs, key = { it.n }) { p ->
-                            if (p.isHeading) Subheading(p, fontSize, onWord) else ProseBlock(p, fontSize, onWord)
+                            if (p.isHeading) Subheading(p, fontSize) else ProseBlock(p, fontSize)
                         }
                         item(key = "credit") { ArticleCredit(article, source) }
                     }
                 }
-            }
+            } }
             reference?.let { text ->
                 Box(Modifier.padding(top = padding.calculateTopPadding())) {
                     ReferencePanel(
                         query = text,
                         vm = vm,
-                        onQuery = { reference = it },
+                        here = here,
+                        onQuery = { taps.close(); refer(it) },
                         onAskAi = { action -> aiTarget = AiTarget(action, text, context(text), cited) },
-                        onDismiss = { reference = null },
+                        onDismiss = { refer(null) },
                         onAnki = ::toAnki,
                     )
                 }
@@ -281,17 +300,17 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
 }
 
 @Composable
-private fun ArticleHead(a: NewsArticle, fontSize: Float, onWord: ((String) -> Unit)?) {
-    val layout = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+private fun ArticleHead(a: NewsArticle, fontSize: Float) {
     Column(Modifier.padding(bottom = 16.dp)) {
-        Text(
+        TapText(
             a.title,
-            onTextLayout = { layout[0] = it },
-            fontFamily = ReaderFont,
-            fontSize = (fontSize * 1.3f).sp,
-            lineHeight = (fontSize * 1.65f).sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.wordTaps(onWord, layout),
+            blockKey = "title",
+            style = LocalTextStyle.current.copy(
+                fontFamily = ReaderFont,
+                fontSize = (fontSize * 1.3f).sp,
+                lineHeight = (fontSize * 1.65f).sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
         )
         Text(
             listOf(a.author, dayLabel(dayOf(a.published))).filter { it.isNotEmpty() }.joinToString(" · "),

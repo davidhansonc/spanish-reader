@@ -134,6 +134,7 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
             SettingsScreen(
                 ai = vm.ai,
                 backup = vm.keysBackup,
+                prefs = vm.prefs,
                 bookmarkSyncError = vm.bookmarks.syncError,
                 onBack = { nav.popBackStack() },
             )
