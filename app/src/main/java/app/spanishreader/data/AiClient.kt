@@ -63,7 +63,7 @@ class AiClient(private val apiKey: String, private val model: String) {
     /** Cheap request used by the Settings screen's "Test key" button. */
     suspend fun test(): String = complete("Reply with the single word: ok", "Test", maxTokens = 5)
 
-    private suspend fun complete(system: String, user: String, maxTokens: Int): String =
+    suspend fun complete(system: String, user: String, maxTokens: Int): String =
         withContext(Dispatchers.IO) {
             val body = JSONObject()
                 .put("model", model)

@@ -39,6 +39,9 @@ data class Chapter(
 ) {
     /** "Segunda parte · Capítulo II": tells chapters of the same name apart. */
     val fullLabel: String get() = listOfNotNull(part, label).joinToString(" · ")
+
+    /** [fullLabel] beside the title of [work], which some books repeat as the name of the part. */
+    fun labelIn(work: Work): String = if (part == work.title) label else fullLabel
 }
 
 data class Paragraph(

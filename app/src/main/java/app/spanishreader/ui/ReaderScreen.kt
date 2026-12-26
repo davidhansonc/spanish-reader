@@ -3,6 +3,10 @@ package app.spanishreader.ui
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
@@ -43,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
@@ -53,11 +58,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.spanishreader.data.AiSettings
+import app.spanishreader.data.InSentence
+import app.spanishreader.data.PlaceLink
+import app.spanishreader.data.Vocab
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
 import app.spanishreader.data.Paragraph
 import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.abs
 
 @Composable
 fun ReaderScreen(
@@ -77,6 +86,9 @@ fun ReaderScreen(
     var aiTarget by remember { mutableStateOf<AiTarget?>(null) }
     // The Reference panel: null = closed, else the word(s) looked up ("" = open, nothing yet).
     var reference by rememberSaveable { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var ankiWord by remember { mutableStateOf<AnkiWordTarget?>(null) }
+    var wordsToAnki by rememberSaveable { mutableStateOf(false) }
     val bookmarks = vm.bookmarks
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -125,11 +137,25 @@ fun ReaderScreen(
                     Icon(bookVector, contentDescription = "Reference: dictionary and parsing")
                 }
             }
-            TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
-                Text("A−", fontSize = 14.sp)
-            }
-            TextButton(onClick = { fontSize = (fontSize + 2f).coerceAtMost(40f); prefs.fontSize = fontSize }) {
-                Text("A+", fontSize = 18.sp)
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Text size")
+                        TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
+                            Text("A−", fontSize = 14.sp)
+                        }
+                        TextButton(onClick = { fontSize = (fontSize + 2f).coerceAtMost(40f); prefs.fontSize = fontSize }) {
+                            Text("A+", fontSize = 18.sp)
+                        }
+                    }
+                    if (ctx != null) {
+                        DropdownMenuItem(
+                            text = { Text("Words to Anki") },
+                            onClick = { menu = false; wordsToAnki = true },
+                        )
+                    }
+                }
             }
         },
     ) { padding ->
@@ -172,8 +198,20 @@ fun ReaderScreen(
         val source = listOfNotNull(
             ctx.authorName.takeIf { it.isNotEmpty() },
             ctx.work.displayTitle,
-            ctx.chapter.fullLabel.takeIf { ctx.work.chapterCount > 1 },
+            ctx.chapter.labelIn(ctx.work).takeIf { ctx.work.chapterCount > 1 },
         ).joinToString(", ")
+        fun tell(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
+        fun toAnki(text: String) {
+            if (!text.all { it.isLetter() }) return tell("Select one word for Anki.")
+            val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }.filter { it < paragraphs.size }
+            ankiWord = AnkiWordTarget(
+                word = text,
+                places = placesOf(text, paragraphs, visible).map { (p, at) -> AnkiWordTarget.Place(at, PlaceLink(workKey, chapterRef, p.n).toString()) },
+                workKey = workKey,
+                workTitle = ctx.work.displayTitle,
+                source = source,
+            )
+        }
         val view = LocalView.current
         val toolbar = remember(view, paragraphs) {
             ReaderTextToolbar(
@@ -182,6 +220,7 @@ fun ReaderScreen(
                 onAiAction = { action, text ->
                     aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
+                onAnki = ::toAnki,
             )
         }
         // While the Reference panel is open, a tap on a word looks it up, and the text can scroll clear of the panel.
@@ -225,9 +264,13 @@ fun ReaderScreen(
                     aiTarget = AiTarget(action, text, contextAround(paragraphs, text, listState.firstVisibleItemIndex), source)
                 },
                 onDismiss = { reference = null },
+                onAnki = ::toAnki,
             )
         } }
         }
+
+        ankiWord?.let { target -> AnkiWordSheet(target, vm, onDismiss = { ankiWord = null }, onMessage = ::tell) }
+        if (wordsToAnki) WordsToAnkiSheet(library, ctx, vm, onDismiss = { wordsToAnki = false }, onMessage = ::tell)
 
         aiTarget?.let { target ->
             AiSheet(
@@ -254,6 +297,20 @@ internal fun contextAround(paragraphs: List<Paragraph>, selection: String, visib
     return (from..to).joinToString("\n") { i ->
         paragraphs[i].text
     }.take(4000)
+}
+
+/**
+ * Where [word] stands: each place in the paragraphs on screen ([visible]), else the nearest place in the chapter.
+ * The selection menu reports only the word itself, so when it is on screen more than once the reader picks which.
+ */
+internal fun placesOf(word: String, paragraphs: List<Paragraph>, visible: List<Int>): List<Pair<Paragraph, InSentence>> {
+    val whole = Regex("(?<!\\p{L})" + Regex.escape(word) + "(?!\\p{L})")
+    fun inside(p: Paragraph) = whole.findAll(p.text).map { p to Vocab.sentenceAround(p.text, it.range.first, it.range.last + 1) }
+    val here = visible.mapNotNull { paragraphs.getOrNull(it) }.flatMap { inside(it) }
+    if (here.isNotEmpty()) return here
+    val from = visible.firstOrNull() ?: 0
+    return paragraphs.withIndex().sortedBy { abs(it.index - from) }
+        .firstNotNullOfOrNull { (_, p) -> inside(p).firstOrNull() }.let(::listOfNotNull)
 }
 
 /** Poetry: one stanza per paragraph, every line break kept, a blank line between stanzas. */

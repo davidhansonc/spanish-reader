@@ -14,6 +14,7 @@ pipeline/      Python: Project Gutenberg → spanish.db (SQLite); see pipeline/R
   test_books.py    structure checks on Quijote, Lazarillo, Marianela
   overrides.yaml   title and name fixes, exclusions
   check_report.py  CI guard: fail if the library shrank
+  build_vocab.py   word list and word counts for Anki cards (app/src/main/assets/vocab.tsv)
   make_manifest.py write manifest.json for the app's updater
 corpora/       downloaded books (git-ignored)
 app/           Android app (Kotlin, Jetpack Compose), package app.spanishreader
@@ -72,6 +73,31 @@ Select text for **Look up** (opens the panel with the selection), **Translate**,
 
 Translate, Parse and Define call the Anthropic Messages API with your own API key
 (Settings), using the model you pick there.
+
+## Anki cards
+
+Cards go to [AnkiDroid](https://github.com/ankidroid/Anki-Android), as in the Greek Bible app. The
+first time, Android asks to let this app add them.
+
+- **Anki word** (selection menu, in books and news), or **+ Anki** in the Reference panel: one word. A card for the word as
+  it stands in the text (its sentence, what it means there, its parsing) and one for the dictionary form,
+  both shown to edit first. With an API key the AI translates the word in its sentence; without
+  one the dictionary's meaning is filled in.
+- **Words to Anki** (⋮ in the reader): the words of a chapter or the whole book, as dictionary forms or as
+  the forms in the text, limited to those used at least and at most so many times in the library or in the
+  book. Words that already have a card are left out.
+
+Each note makes two cards, Spanish to English and English to Spanish, of the note type "Spanish Reader word",
+which the app makes. The deck is remembered for each book, or one for every book. The reference on a card is a
+link (`spanishreader://open?work=gutenberg:2000&ch=2&n=5`) that opens the passage in the app; Back returns to Anki.
+
+`app/src/main/assets/vocab.tsv` says which dictionary word each form belongs to and how often each word is used
+in the library. It is built by hand from the two released databases, and only needs rebuilding when the library
+changes a good deal:
+
+```bash
+python pipeline/build_vocab.py spanish.db dictionary.db --out app/src/main/assets/vocab.tsv
+```
 
 ## Offline dictionary
 
