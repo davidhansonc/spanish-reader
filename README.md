@@ -97,11 +97,16 @@ lemma to go on to it; Back returns. The reader's panel has the same tabs:
 | Thesaurus | OpenThesaurus-es, Spanish WordNet (synonyms, opposites, broader and narrower words by meaning), and the synonyms in Wikcionario and Wiktionary |
 | Online | the word in the Academy's current and historical dictionaries, WordReference, Wikcionario and Wiktionary, in the browser |
 
+Look up more than one word, in Spanish or English, and **Google Translate**'s translation comes first in
+every tab (for English, the words under it are those of the Spanish translation). It tells the language by itself; a button
+turns the direction round. It uses the Cloud Translation API with your own Google Cloud key (Settings; Google's
+free allowance is 500,000 characters a month). Without a key, a button opens the phrase in Google Translate.
+
 Type an **English** word (house, went) to get the Spanish words for it, the most usual first; tap one for its
 entries. This works offline, from Wiktionary's definitions. A typed word that is Spanish too (red, once) shows its Spanish entries, with
 a card above them for the English word. `pipeline/english_index.py` makes the tables for it when the dictionary is built.
 
-All but the last work offline. An inflected word is looked up under its lemma. They are part of
+All but Online and Google Translate work offline. An inflected word is looked up under its lemma. They are part of
 `dictionary.db` (about 30 MB to download): `pipeline/fetch_reference.py` downloads pinned versions of
 the sources and `pipeline/build_reference.py` adds them as the tables `sources` and `articles`
 (described in its header). The app treats those tables as optional, so an older `dictionary.db` keeps working

@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -41,7 +42,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import app.spanishreader.data.AiClient
 import app.spanishreader.data.AiSettings
+import app.spanishreader.data.GoogleTranslate
 import app.spanishreader.data.KeysBackup
+import app.spanishreader.data.Lang
 import app.spanishreader.data.ReadingPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -166,9 +169,13 @@ fun SettingsScreen(
             HorizontalDivider()
             Text(
                 "When you use these actions, the selected text, the paragraph around it and the work's title are " +
-                    "sent to Anthropic. Nothing else from the app is sent.",
+                    "sent to Anthropic, and nothing else.",
                 style = MaterialTheme.typography.bodySmall,
             )
+
+            HorizontalDivider()
+            Text("Google Translate", style = MaterialTheme.typography.titleMedium)
+            key(restored) { GoogleKeyField(ai, onChange = backup::updateLater) }
 
             HorizontalDivider()
             Text("GitHub", style = MaterialTheme.typography.titleMedium)
@@ -184,6 +191,60 @@ fun SettingsScreen(
             })
 
         }
+    }
+}
+
+/** Google Cloud API key, for translating phrases in Reference. Saved as you type. */
+@Composable
+private fun GoogleKeyField(ai: AiSettings, onChange: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var googleKey by remember { mutableStateOf(ai.googleKey) }
+    var show by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "Look up more than one word in Reference, in Spanish or English, to have Google translate it. " +
+                "This uses your own Google Cloud API key.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = googleKey,
+            onValueChange = { googleKey = it.trim(); ai.googleKey = googleKey; status = null; onChange() },
+            label = { Text("Google Cloud API key") },
+            placeholder = { Text("AIza…") },
+            singleLine = true,
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            trailingIcon = { TextButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                enabled = googleKey.isNotBlank(),
+                onClick = {
+                    status = "Testing…"
+                    scope.launch {
+                        status = try {
+                            "Key works: buenos días = " + GoogleTranslate(googleKey).translate("buenos días", Lang.Spanish).text
+                        } catch (e: Exception) {
+                            e.message ?: e.toString()
+                        }
+                    }
+                },
+            ) { Text("Test key") }
+            TextButton(onClick = { context.openWeb("https://console.cloud.google.com/apis/library/translate.googleapis.com") }) {
+                Text("Get a key")
+            }
+        }
+        status?.let { Text(it) }
+        Text(
+            "In Google Cloud: enable the Cloud Translation API in a project with billing, then make a key under " +
+                "Credentials and limit it to that API. Google's free allowance is 500,000 characters a month; past it, " +
+                "Google charges your account. The phrase you look up is sent to Google, and nothing else. " +
+                "The key is stored like the one above.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -219,7 +280,7 @@ fun GitHubTokenField(ai: AiSettings, onChange: () -> Unit = {}) {
 }
 
 /**
- * Save the API key, model and GitHub token to a file on the phone (kept up to date from then on),
+ * Save the API keys, model and GitHub token to a file on the phone (kept up to date from then on),
  * or restore them from one after a reinstall. Restore also reads the Greek reader's backup file.
  */
 @Composable
@@ -254,7 +315,7 @@ fun KeysBackupControls(backup: KeysBackup, onRestored: () -> Unit, compact: Bool
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!compact) {
             Text(
-                "The API key and GitHub token are erased if the app is uninstalled. Save them to a file on the phone " +
+                "The API keys and GitHub token are erased if the app is uninstalled. Save them to a file on the phone " +
                     "(e.g. Documents) and restore from it after reinstalling. Installing a new APK over the old one " +
                     "keeps them anyway. Restore also reads the Greek reader's backup file.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -285,7 +346,7 @@ fun KeysBackupControls(backup: KeysBackup, onRestored: () -> Unit, compact: Bool
         }
         if (!compact) {
             Text(
-                "The file holds the key and token in plain text: keep it on the phone, not in a shared or synced folder.",
+                "The file holds the keys and token in plain text: keep it on the phone, not in a shared or synced folder.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

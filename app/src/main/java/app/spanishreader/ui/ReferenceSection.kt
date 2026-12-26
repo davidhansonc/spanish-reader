@@ -143,6 +143,7 @@ private fun SourceList(dict: Dictionary?) {
             SourceRow(s.name, "$kind, ${"%,d".format(s.entries)} entries") { context.openWeb(s.url) }
         }
         SectionTitle("Online")
+        SourceRow("Google Translate", "Type more than one word, in Spanish or English")
         ONLINE_SOURCES.forEach { SourceRow(it.name, it.note) }
     }
 }
@@ -175,7 +176,10 @@ private class Found(val result: LookupResult, val articles: List<Article>) {
         else result.analyses.firstOrNull()?.lemma ?: result.word.lowercase()
 }
 
-/** The tabs and, under them, what each source says of [query]. Shared by the reader's panel and [ReferenceScreen]. */
+/**
+ * The tabs and, under them, what each source says of [query]; more than one word, in Spanish or English, is also
+ * translated by Google, and for English the words looked up are those of the Spanish translation. Shared by the reader's panel and [ReferenceScreen].
+ */
 @Composable
 fun ReferenceBody(
     dict: Dictionary?,
@@ -193,6 +197,7 @@ fun ReferenceBody(
         val last = ReferenceTab.entries.firstOrNull { it.name == vm.prefs.referenceTab }
         mutableStateOf(if (here != null || last == null) ReferenceTab.English else last)
     }
+    val translation = rememberTranslation(query, vm.ai.googleKey)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (dict != null && query.isNotBlank()) {
             Row(
@@ -214,10 +219,11 @@ fun ReferenceBody(
                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                translation?.let { TranslationCard(it) }
                 when {
                     dict == null -> MissingDictionary(vm)
                     query.isBlank() -> whenBlank()
-                    else -> FoundWords(dict, vm, query, tab, onLookup, here, query.trim(), maybeEnglish)
+                    else -> FoundWords(dict, vm, translation?.spanish ?: query, tab, onLookup, here, query.trim(), maybeEnglish)
                 }
             }
         }

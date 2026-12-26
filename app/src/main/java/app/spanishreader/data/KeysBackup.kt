@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.time.Instant
 
 /**
- * A file on the phone (Documents, Downloads, ...) holding the Anthropic API key, model and GitHub
+ * A file on the phone (Documents, Downloads, ...) holding the Anthropic and Google API keys, model and GitHub
  * token, as in the Greek reader. The app's own storage is erased on uninstall; this file is not.
  * Save it once: the app keeps write access and rewrites it whenever the keys change. After a
  * reinstall, Restore reads it back (and keeps it up to date again).
@@ -51,7 +51,8 @@ class KeysBackup(private val context: Context, private val ai: AiSettings) {
             JSONObject()
                 .put("apiKey", ai.apiKey)
                 .put("model", ai.model)
-                .put("ghToken", ai.githubToken),
+                .put("ghToken", ai.githubToken)
+                .put("googleKey", ai.googleKey),
         )
         .toString(1)
 
@@ -82,12 +83,13 @@ class KeysBackup(private val context: Context, private val ai: AiSettings) {
             s.optString("apiKey").trim().takeIf { it.isNotEmpty() }?.let { ai.apiKey = it; got += "API key" }
             s.optString("model").trim().takeIf { m -> AiSettings.MODELS.any { it.first == m } }?.let { ai.model = it }
             s.optString("ghToken").trim().takeIf { it.isNotEmpty() }?.let { ai.githubToken = it; got += "GitHub token" }
+            s.optString("googleKey").trim().takeIf { it.isNotEmpty() }?.let { ai.googleKey = it; got += "Google key" }
             val name = fileName(u) ?: "the file"
             if (app == APP) keep(u)            // our own file: keep it up to date from now on
             when {
                 got.isEmpty() -> "$name has no API key or token in it."
-                app == APP -> "Restored the ${got.joinToString(" and ")} from $name."
-                else -> "Restored the ${got.joinToString(" and ")} from the Greek reader's $name. " +
+                app == APP -> "Restored the ${got.joinToString(", ")} from $name."
+                else -> "Restored the ${got.joinToString(", ")} from the Greek reader's $name. " +
                     "Use \"Save backup file\" to make this app's own file."
             }
         }
