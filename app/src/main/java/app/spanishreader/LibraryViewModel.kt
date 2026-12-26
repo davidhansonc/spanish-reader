@@ -15,6 +15,7 @@ import app.spanishreader.data.Library
 import app.spanishreader.data.LibraryInstaller
 import app.spanishreader.data.LibraryManifest
 import app.spanishreader.data.PlaceLink
+import app.spanishreader.data.NewsStore
 import app.spanishreader.data.ReadingPrefs
 import app.spanishreader.data.Vocab
 import kotlinx.coroutines.CancellationException
@@ -57,6 +58,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A place to open, from the reference on an Anki card; null once opened. */
     var link: PlaceLink? by mutableStateOf(null)
+    val news = NewsStore.get(app)
 
     var state: LibraryState by mutableStateOf(LibraryState.Loading)
         private set
@@ -78,6 +80,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { load() }
         viewModelScope.launch { openDictionary() }
+        news.start()
+        NewsStore.scheduleDaily(app)
     }
 
     private suspend fun load() {

@@ -31,7 +31,10 @@ data class InSentence(val sentence: String, val start: Int, val end: Int) {
     val word: String get() = sentence.substring(start, end)
 }
 
-/** What is written on the cards, as on the Greek Bible app's word cards. */
+/**
+ * What is written on the cards, as on the Greek Bible app's word cards. The reference is a link: to the place
+ * in this app ([PlaceLink]), or to a news article's own page.
+ */
 object AnkiCards {
     // Two cards for each note: word -> meaning and meaning -> word. The second leaves out the reference.
     const val QUESTION = "{{Front}}"
@@ -45,7 +48,7 @@ object AnkiCards {
             ".src{font-size:14px;margin-top:10px;opacity:.55}"
 
     /** A card for a word in the form it has in the text: its sentence on the front, what it means there on the back. */
-    fun form(word: String, at: InSentence, translation: String, parsing: String, source: String, link: PlaceLink) = AnkiNote(
+    fun form(word: String, at: InSentence, translation: String, parsing: String, source: String, link: String) = AnkiNote(
         front = "<div class=\"w\">${esc(word)}</div>" + FORM_MARK +
             esc(at.sentence.substring(0, at.start)) + "<b>" + esc(at.word) + "</b>" + esc(at.sentence.substring(at.end)) + "</div>",
         back = esc(translation) + part("p", esc(parsing)) + src(source, link),
@@ -53,7 +56,7 @@ object AnkiCards {
     )
 
     /** A card for a dictionary form. */
-    fun lemma(lemma: String, gloss: String, grammar: String, source: String, link: PlaceLink?) = AnkiNote(
+    fun lemma(lemma: String, gloss: String, grammar: String, source: String, link: String?) = AnkiNote(
         front = "<div class=\"w\">${esc(lemma)}</div>",
         back = esc(gloss) + part("p", esc(grammar)) + src(source, link),
         tags = "spanish-reader lemma",
@@ -73,8 +76,8 @@ object AnkiCards {
 
     private fun part(cls: String, html: String) = if (html.isBlank()) "" else "<div class=\"$cls\">$html</div>"
 
-    private fun src(source: String, link: PlaceLink?) =
-        part("src", if (link == null) esc(source) else "<a href=\"${esc(link.toString())}\">${esc(source)}</a>")
+    private fun src(source: String, link: String?) =
+        part("src", if (link == null) esc(source) else "<a href=\"${esc(link)}\">${esc(source)}</a>")
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
     private fun unesc(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")

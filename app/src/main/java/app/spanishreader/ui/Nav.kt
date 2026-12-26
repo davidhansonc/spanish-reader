@@ -3,6 +3,7 @@ package app.spanishreader.ui
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +49,8 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                 library = library,
                 prefs = vm.prefs,
                 onAuthor = { nav.navigate("works/$it") },
+                news = vm.news,
+                onNews = { nav.navigate("news") },
                 onLearners = { nav.navigate("learners") },
                 onWork = { work ->
                     if (work.chapterCount == 1) nav.navigate("reader/${work.firstChapterId}")
@@ -108,6 +111,21 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
                         popUpTo("reader/{chapterId}?n={n}") { inclusive = true }
                     }
                 },
+            )
+        }
+        composable("news") {
+            NewsScreen(
+                news = vm.news,
+                onBack = { nav.popBackStack() },
+                onArticle = { nav.navigate("article/${Uri.encode(it.link)}") },
+            )
+        }
+        composable("article/{link}") { entry ->
+            NewsArticleScreen(
+                vm = vm,
+                link = entry.arguments!!.getString("link")!!,
+                onBack = { nav.popBackStack() },
+                onOpenSettings = { nav.navigate("settings") },
             )
         }
         composable("settings") {

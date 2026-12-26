@@ -363,7 +363,7 @@ private fun WordPick.parsing(dict: Dictionary) = CardText.parsing(front, word.le
 /** The note for a word, or null when there is no meaning to put on it. */
 private fun note(p: WordPick, translation: String?, form: Boolean, source: String, workKey: String, dict: Dictionary): AnkiNote? {
     val meaning = (translation ?: CardText.gloss(p.word, dict)).trim().ifEmpty { return null }
-    val link = PlaceLink(workKey, p.first.chapter.ref, p.first.paragraph.n)
+    val link = PlaceLink(workKey, p.first.chapter.ref, p.first.paragraph.n).toString()
     if (!form) return AnkiCards.lemma(p.front, meaning, CardText.grammar(p.word.lemma, p.word.pos, dict), source, link)
     val parsing = p.parsing(dict) + if (p.front.equals(p.word.lemma, ignoreCase = true)) "" else " of ${p.word.lemma}"
     return AnkiCards.form(p.front, p.inSentence(), meaning, parsing, source, link)

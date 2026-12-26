@@ -41,7 +41,6 @@ import app.spanishreader.data.AnkiCards
 import app.spanishreader.data.AnkiNote
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.InSentence
-import app.spanishreader.data.PlaceLink
 import app.spanishreader.data.Vocab
 import app.spanishreader.data.WordCardAi
 import kotlinx.coroutines.CancellationException
@@ -53,11 +52,11 @@ import kotlinx.coroutines.withContext
 data class AnkiWordTarget(
     val word: String,
     val places: List<Place>,
-    val workKey: String,
+    val workKey: String,       // what the deck is remembered for: a work, or "news"
     val workTitle: String,
     val source: String,        // "Miguel de Cervantes Saavedra, Don Quijote, Capítulo I"
 ) {
-    data class Place(val at: InSentence, val link: PlaceLink)
+    data class Place(val at: InSentence, val link: String)
 }
 
 /** The dictionary words a form can be, the likeliest first. */

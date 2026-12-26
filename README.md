@@ -79,7 +79,7 @@ Translate, Parse and Define call the Anthropic Messages API with your own API ke
 Cards go to [AnkiDroid](https://github.com/ankidroid/Anki-Android), as in the Greek Bible app. The
 first time, Android asks to let this app add them.
 
-- **Anki word** (selection menu), or **+ Anki** in the Reference panel: one word. A card for the word as
+- **Anki word** (selection menu, in books and news), or **+ Anki** in the Reference panel: one word. A card for the word as
   it stands in the text (its sentence, what it means there, its parsing) and one for the dictionary form,
   both shown to edit first. With an API key the AI translates the word in its sentence; without
   one the dictionary's meaning is filled in.
@@ -117,6 +117,15 @@ own release URL). While the repository is private, enter a GitHub token in the a
 repository with Contents access (read-only is enough for downloads; read and write also
 syncs bookmarks). The app then fetches the
 release files through the GitHub API. A public repository needs no token.
+
+## News
+
+The News entry on the home screen lists recent articles in Spanish by day, from four sites whose
+feeds carry whole articles under Creative Commons licenses: Pressenza, The Conversation, Global
+Voices and Agencia SINC (`NEWS_SOURCES` in `data/NewsFeed.kt`; add a site there). Articles open
+in the reader's type with the Reference panel and the selection tools. The phone fetches the
+feeds itself, every morning around 6 and when the app is opened with news over 6 hours old, and
+keeps the latest 40 articles of each site for reading offline. No GitHub token is needed.
 
 ## Bookmarks
 
