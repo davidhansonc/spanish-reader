@@ -1,8 +1,17 @@
 package app.spanishreader.ui
 
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -10,12 +19,29 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.spanishreader.LibraryViewModel
 import app.spanishreader.data.Library
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Authors (or Learners) -> Works -> Chapters -> Reader. Works with a single chapter skip the Chapters list. */
 @Composable
 fun AppNav(library: Library, vm: LibraryViewModel) {
     val nav = rememberNavController()
     val idArg = { name: String -> listOf(navArgument(name) { type = NavType.LongType }) }
+
+    // The reference on an Anki card opens its place here; Back then returns to Anki.
+    val context = LocalContext.current
+    var fromLink by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vm.link) {
+        val link = vm.link ?: return@LaunchedEffect
+        val id = withContext(Dispatchers.IO) { library.findChapter(link.workKey, link.chapterRef) }
+        if (id == null) {
+            Toast.makeText(context, "That place isn't in this version of the library.", Toast.LENGTH_LONG).show()
+        } else {
+            nav.navigate("reader/$id?n=${link.n}")
+            fromLink = true
+        }
+        vm.link = null
+    }
 
     NavHost(nav, startDestination = "authors") {
         composable("authors") {
@@ -116,5 +142,9 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
         composable("about") {
             AboutScreen(library = library, vm = vm, onBack = { nav.popBackStack() })
         }
+    }
+    BackHandler(enabled = fromLink) {
+        fromLink = false
+        (context as? Activity)?.moveTaskToBack(true)
     }
 }

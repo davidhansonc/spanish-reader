@@ -259,7 +259,7 @@ suspend fun LazyListState.keepAbovePanel(word: Rect?, panelShare: Float, density
 }
 
 /** A looked-up word: [gloss] is null when the dictionary doesn't have it. */
-private class CardText(val gloss: Gloss?)
+private class LookedUp(val gloss: Gloss?)
 
 @Composable
 private fun WordCard(
@@ -270,7 +270,7 @@ private fun WordCard(
     padding: PaddingValues,
     onClick: (Gloss?) -> Unit,
 ) {
-    val found = rememberQuery(word, glosser) { word to CardText(glosser?.gloss(word.text, word.start, word.end)) }
+    val found = rememberQuery(word, glosser) { word to LookedUp(glosser?.gloss(word.text, word.start, word.end)) }
         ?.takeIf { it.first == word }?.second ?: return
     val gloss = found.gloss
     val colors = MaterialTheme.colorScheme

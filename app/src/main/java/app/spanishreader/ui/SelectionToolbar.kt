@@ -15,7 +15,7 @@ import app.spanishreader.data.AiAction
 
 /**
  * Replaces the standard text-selection menu in the reader with
- * Look up (offline dictionary) / Translate / Parse / Define / Copy / Select all,
+ * Look up (offline dictionary) / Translate / Parse / Define / Anki word / Copy / Select all,
  * followed by the other apps' text actions the standard menu shows (Google Translate, ...).
  *
  * Compose doesn't hand the selected text to a custom toolbar, so for these
@@ -25,6 +25,7 @@ class ReaderTextToolbar(
     private val view: View,
     private val onLookup: (String) -> Unit,
     private val onAiAction: (AiAction, String) -> Unit,
+    private val onAnki: (String) -> Unit,
 ) : TextToolbar {
 
     private var actionMode: ActionMode? = null
@@ -102,6 +103,7 @@ class ReaderTextToolbar(
             if (onCopy != null) {
                 menu.add(Menu.NONE, ID_LOOKUP, 0, "Look up")
                 AiAction.entries.forEachIndexed { i, a -> menu.add(Menu.NONE, i, i + 1, a.label) }
+                menu.add(Menu.NONE, ID_ANKI, 9, "Anki word")
                 menu.add(Menu.NONE, ID_COPY, 10, android.R.string.copy)
             }
             if (onSelectAll != null) menu.add(Menu.NONE, ID_SELECT_ALL, 11, android.R.string.selectAll)
@@ -120,6 +122,11 @@ class ReaderTextToolbar(
                     onCopy?.invoke()
                     val text = clipboardText().replace(Regex("\\s+"), " ").trim()
                     if (text.isNotEmpty()) onLookup(text)
+                }
+                ID_ANKI -> {
+                    onCopy?.invoke()
+                    val text = clipboardText().trim()
+                    if (text.isNotEmpty()) onAnki(text)
                 }
                 ID_SELECT_ALL -> {
                     onSelectAll?.invoke()
@@ -155,6 +162,7 @@ class ReaderTextToolbar(
         const val ID_LOOKUP = 99
         const val ID_COPY = 100
         const val ID_SELECT_ALL = 101
+        const val ID_ANKI = 102
         const val ID_APPS = 200
     }
 }

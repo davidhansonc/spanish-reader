@@ -7,14 +7,17 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.spanishreader.data.AiSettings
+import app.spanishreader.data.AnkiPrefs
 import app.spanishreader.data.BookmarkStore
 import app.spanishreader.data.Dictionary
 import app.spanishreader.data.KeysBackup
 import app.spanishreader.data.Library
 import app.spanishreader.data.LibraryInstaller
 import app.spanishreader.data.LibraryManifest
+import app.spanishreader.data.PlaceLink
 import app.spanishreader.data.NewsStore
 import app.spanishreader.data.ReadingPrefs
+import app.spanishreader.data.Vocab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,6 +50,14 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val installer = LibraryInstaller(app) { ai.githubToken }
     val keysBackup = KeysBackup(app, ai)
     val bookmarks = BookmarkStore(app, ai)
+    val ankiPrefs = AnkiPrefs(app)
+
+    /** The word list for Anki cards, read from the app's assets the first time (takes a moment: call it off the main thread). */
+    fun vocab(): Vocab = vocabulary
+    private val vocabulary by lazy { app.assets.open(Vocab.ASSET).bufferedReader().use(Vocab::read) }
+
+    /** A place to open, from the reference on an Anki card; null once opened. */
+    var link: PlaceLink? by mutableStateOf(null)
     val news = NewsStore.get(app)
 
     var state: LibraryState by mutableStateOf(LibraryState.Loading)

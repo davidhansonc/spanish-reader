@@ -1,5 +1,9 @@
 package app.spanishreader.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +32,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.TextToolbarStatus
 import app.spanishreader.data.Reading
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -184,11 +186,14 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
     fun refer(text: String?, reading: Reading? = null) { reference = text; here = reading }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    var ankiWord by remember { mutableStateOf<AnkiWordTarget?>(null) }
+    val snack = remember { SnackbarHostState() }
     val source = article?.let(::sourceOf)
 
     ScreenScaffold(
         title = source?.name ?: "News",
         onBack = onBack,
+        snackbarHost = { SnackbarHost(snack) },
         actions = {
             IconButton(onClick = { taps.close(); refer(if (reference == null) "" else null) }) {
                 Icon(bookVector, contentDescription = "Reference: dictionary and parsing")
@@ -210,12 +215,27 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
         val cited = listOf(article.author, article.title, source?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")
         fun context(text: String) = contextAround(paragraphs, text, (listState.firstVisibleItemIndex - 1).coerceAtLeast(0))
 
+        fun tell(msg: String) { scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
+        fun toAnki(text: String) {
+            if (!text.all { it.isLetter() }) return tell("Select one word for Anki.")
+            // Item 0 is the headline, so paragraph i is item i + 1.
+            val visible = listState.layoutInfo.visibleItemsInfo.map { it.index - 1 }.filter { it in paragraphs.indices }
+            ankiWord = AnkiWordTarget(
+                word = text,
+                places = placesOf(text, paragraphs, visible).map { (_, at) -> AnkiWordTarget.Place(at, article.link) },
+                workKey = "news",
+                workTitle = "News",
+                source = cited,
+            )
+        }
+
         val view = LocalView.current
         val toolbar = remember(view, article) {
             ReaderTextToolbar(
                 view,
                 onLookup = { text -> taps.close(); refer(text) },
                 onAiAction = { action, text -> aiTarget = AiTarget(action, text, context(text), cited) },
+                onAnki = ::toAnki,
             )
         }
         val panelSpace = if (reference != null) (LocalConfiguration.current.screenHeightDp * prefs.referenceHeight).dp else 0.dp
@@ -260,10 +280,13 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
                         onQuery = { taps.close(); refer(it) },
                         onAskAi = { action -> aiTarget = AiTarget(action, text, context(text), cited) },
                         onDismiss = { refer(null) },
+                        onAnki = ::toAnki,
                     )
                 }
             }
         }
+
+        ankiWord?.let { target -> AnkiWordSheet(target, vm, onDismiss = { ankiWord = null }, onMessage = ::tell) }
 
         aiTarget?.let { target ->
             AiSheet(
