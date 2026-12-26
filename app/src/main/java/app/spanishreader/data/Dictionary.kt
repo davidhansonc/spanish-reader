@@ -43,6 +43,13 @@ data class LookupResult(
     val isEmpty: Boolean get() = headwords.isEmpty() && analyses.isEmpty()
 }
 
+/** A Spanish word for an English one: the entry, and the senses that give [english]. */
+data class EnglishMatch(
+    val english: String,       // the word searched for, or what it is a form of (went: go)
+    val entry: DictEntry,
+    val senses: List<Sense>,
+)
+
 /**
  * The offline Spanish-English dictionary (dictionary.db, built from Wiktionary by
  * pipeline/build_dict.py). [lookup] follows the same steps as pipeline/dict_lookup.py;
@@ -133,6 +140,47 @@ class Dictionary private constructor(private val db: SQLiteDatabase) {
         }.distinctBy { it.second.lowercase(Locale.ROOT) }.sortedBy { it.first }.take(limit).map { it.second }
     }
 
+    /** Whether this dictionary.db can be searched by English word; an older one can't. */
+    val hasEnglish: Boolean by lazy {
+        query("SELECT 1 FROM sqlite_master WHERE name = 'english'", emptyArray()) { 1 }.isNotEmpty()
+    }
+
+    /**
+     * Spanish words for one English word, best first: those of the word itself, then those of what it
+     * is a form of (left: izquierda ...; leave: salir ...). Same as pipeline/english_index.py's search.
+     */
+    fun english(word: String): List<EnglishMatch> {
+        if (!hasEnglish) return emptyList()
+        val key = englishKey(word)
+        val bases = query("SELECT base FROM english_forms WHERE form = ? ORDER BY base", arrayOf(key)) { it.getString(0) }
+        val seen = HashSet<Long>()
+        return (listOf(key) + bases).flatMap { k ->
+            query(
+                "SELECT e.word, e.pos, e.gender, e.etymology, e.usage, e.senses, e.id, x.senses " +
+                    "FROM english x JOIN entries e ON e.id = x.entry WHERE x.key = ? ORDER BY x.ord",
+                arrayOf(k),
+            ) { c ->
+                val entry = entry(c)
+                val every = flatten(entry.senses)
+                c.getLong(6) to EnglishMatch(k, entry, c.getString(7).split(",").mapNotNull { every.getOrNull(it.toInt()) })
+            }
+        }.filter { seen.add(it.first) }.map { it.second }
+    }
+
+    /** English words beginning with [prefix], those with most translations first. */
+    fun suggestEnglish(prefix: String, limit: Int = 4): List<String> {
+        val key = englishKey(prefix)
+        if (key.length < 2 || !hasEnglish) return emptyList()
+        return query(
+            "SELECT key FROM english WHERE key >= ? AND key < ? GROUP BY key ORDER BY key = ? DESC, count(*) DESC, key LIMIT $limit",
+            arrayOf(key, key + '\uFFFF', key),
+        ) { it.getString(0) }
+    }
+
+    private fun englishKey(word: String) = fold(word.trim().trim { it in "¡!¿?.,;:\"“”" }.replace('’', '\''))
+
+    private fun flatten(senses: List<Sense>): List<Sense> = senses.flatMap { listOf(it) + flatten(it.sub) }
+
     private fun lookupAsWritten(word: String): LookupResult {
         val w = Normalizer.normalize(word, Normalizer.Form.NFC).trim().trim { it in PUNCT }
         val lw = w.lowercase(Locale.ROOT)
@@ -201,16 +249,17 @@ class Dictionary private constructor(private val db: SQLiteDatabase) {
     private fun entriesFor(key: String): List<DictEntry> = query(
         "SELECT word, pos, gender, etymology, usage, senses FROM entries WHERE key = ? ORDER BY id",
         arrayOf(key),
-    ) { c ->
-        DictEntry(
-            word = c.getString(0),
-            pos = c.getString(1),
-            gender = c.getStringOrNull(2),
-            etymology = c.getStringOrNull(3),
-            usage = c.getStringOrNull(4),
-            senses = parseSenses(JSONArray(c.getString(5))),
-        )
-    }
+    ) { c -> entry(c) }
+
+    /** From the columns word, pos, gender, etymology, usage, senses. */
+    private fun entry(c: Cursor) = DictEntry(
+        word = c.getString(0),
+        pos = c.getString(1),
+        gender = c.getStringOrNull(2),
+        etymology = c.getStringOrNull(3),
+        usage = c.getStringOrNull(4),
+        senses = parseSenses(JSONArray(c.getString(5))),
+    )
 
     private fun parseSenses(a: JSONArray): List<Sense> = (0 until a.length()).map { i ->
         val o = a.getJSONObject(i)

@@ -86,7 +86,7 @@ Translate, Simplify, Parse and Define call the Anthropic Messages API with your 
 ## Reference section
 
 **Reference** on the home screen (in the list, or the book icon in the top bar) opens the dictionaries and thesauruses
-on a screen of their own: type a word (suggestions appear as you type), and tap any synonym or
+on a screen of their own: type a Spanish or English word (suggestions appear as you type), and tap any synonym or
 lemma to go on to it; Back returns. The reader's panel has the same tabs:
 
 | tab | source |
@@ -96,6 +96,10 @@ lemma to go on to it; Back returns. The reader's panel has the same tabs:
 | Academia 1899 | the Academy's *Diccionario de la lengua castellana*, 13th edition, for older words and senses; OCR text, with a link to the scanned page |
 | Thesaurus | OpenThesaurus-es, Spanish WordNet (synonyms, opposites, broader and narrower words by meaning), and the synonyms in Wikcionario and Wiktionary |
 | Online | the word in the Academy's current and historical dictionaries, WordReference, Wikcionario and Wiktionary, in the browser |
+
+Type an **English** word (house, went) to get the Spanish words for it, the most usual first; tap one for its
+entries. This works offline, from Wiktionary's definitions. A typed word that is Spanish too (red, once) shows its Spanish entries, with
+a card above them for the English word. `pipeline/english_index.py` makes the tables for it when the dictionary is built.
 
 All but the last work offline. An inflected word is looked up under its lemma. They are part of
 `dictionary.db` (about 30 MB to download): `pipeline/fetch_reference.py` downloads pinned versions of

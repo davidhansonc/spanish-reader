@@ -11,6 +11,7 @@ on:
     paths:
       - pipeline/build_dict.py
       - pipeline/es_morph.py
+      - pipeline/english_index.py
       - pipeline/dict_extra.data
       - pipeline/fetch_reference.py
       - pipeline/build_reference.py
@@ -83,6 +84,10 @@ jobs:
       - name: Spot-check lookups
         if: steps.check.outputs.changed == 'true'
         run: python pipeline/dict_lookup.py dist/dictionary.db dijo dixo fué dímelo vámonos casas hidalgo a
+
+      - name: Spot-check English to Spanish
+        if: steps.check.outputs.changed == 'true'
+        run: python pipeline/english_index.py dist/dictionary.db house red once went
 
       - name: Compress and write manifest
         if: steps.check.outputs.changed == 'true'
