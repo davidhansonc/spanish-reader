@@ -11,6 +11,7 @@ import java.net.URL
 
 enum class AiAction(val label: String) {
     Translate("Translate"),
+    Simplify("Simplify"),   // the passage again in easier Spanish
     Parse("Parse"),
     Define("Define"),
 }
@@ -58,7 +59,7 @@ class AiException(message: String) : IOException(message)
 /** Minimal client for the Anthropic Messages API. */
 class AiClient(private val apiKey: String, private val model: String) {
 
-    suspend fun run(req: AiRequest): String = complete(SYSTEM, userPrompt(req), maxTokens = 1500)
+    suspend fun run(req: AiRequest): String = complete(system(req.action), userPrompt(req), maxTokens = MAX_TOKENS)
 
     /** Cheap request used by the Settings screen's "Test key" button. */
     suspend fun test(): String = complete("Reply with the single word: ok", "Test", maxTokens = 5)
@@ -75,7 +76,7 @@ class AiClient(private val apiKey: String, private val model: String) {
             try {
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 15_000
-                conn.readTimeout = 90_000
+                conn.readTimeout = 180_000   // a long passage takes a while to rewrite
                 conn.doOutput = true
                 conn.setRequestProperty("x-api-key", apiKey)
                 conn.setRequestProperty("anthropic-version", API_VERSION)
@@ -131,6 +132,14 @@ class AiClient(private val apiKey: String, private val model: String) {
             "Translate the selected Spanish into clear English as it is used in this paragraph. " +
                 "For a phrase or sentence, give a natural translation, then a more literal one if it differs noticeably. " +
                 "For a single word, give its meaning here in a few words."
+        AiAction.Simplify ->
+            "Rewrite the selected passage in simple, present-day Spanish that an intermediate learner (level A2 to B1) " +
+                "can read without help. Keep the whole meaning, in the same order, and leave nothing out; keep the names, " +
+                "the point of view and who is speaking. Use short sentences, common words and today's spelling, and say " +
+                "plainly what an idiom, an archaic word or a figure of speech means here. Where the original leaves it " +
+                "unclear who does what, name the person. Put a blank line between paragraphs if it is long. " +
+                "If the selection is a single word or short phrase, give an easier Spanish equivalent for it here, or " +
+                "explain it in one simple Spanish sentence. Write only the simpler Spanish: no introduction, no notes, no English."
         AiAction.Parse ->
             "Parse each word of the selection in order, one line per word: the form as written, then the lemma, " +
                 "part of speech and morphology (tense, mood, person and number for verbs; gender and number for nouns, " +
@@ -147,11 +156,14 @@ class AiClient(private val apiKey: String, private val model: String) {
     companion object {
         private const val ENDPOINT = "https://api.anthropic.com/v1/messages"
         private const val API_VERSION = "2026-10-21"
-        private val SYSTEM = """
+        /** Includes the model's thinking, so it is well above the length of an answer. */
+        private const val MAX_TOKENS = 8000
+
+        private fun system(a: AiAction) = """
             You are an expert philologist of Spanish in every period: medieval Castilian, the Siglo de Oro,
             and modern Spanish of Spain and the Americas.
             A reader of a Spanish text has selected some words and wants help understanding them.
-            Answer in English, accurately and concisely.
+            Answer in ${if (a == AiAction.Simplify) "Spanish" else "English"}, accurately and concisely.
             Use plain text only: no Markdown, asterisks, bullets or headings.
             If the selection looks cut off, corrupt, or is not Spanish, say so briefly and do what you can.
         """.trimIndent().replace("\n", " ")

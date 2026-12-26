@@ -291,7 +291,7 @@ fun NewsArticleScreen(vm: LibraryViewModel, link: String, onBack: () -> Unit, on
         aiTarget?.let { target ->
             AiSheet(
                 target = target,
-                settings = vm.ai,
+                vm = vm,
                 onDismiss = { aiTarget = null },
                 onOpenSettings = { aiTarget = null; onOpenSettings() },
             )

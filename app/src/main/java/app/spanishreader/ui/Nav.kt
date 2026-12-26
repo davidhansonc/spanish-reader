@@ -100,7 +100,6 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
             ReaderScreen(
                 library = library,
                 prefs = vm.prefs,
-                ai = vm.ai,
                 vm = vm,
                 chapterId = entry.arguments!!.getLong("chapterId"),
                 jumpN = entry.arguments!!.getInt("n"),
