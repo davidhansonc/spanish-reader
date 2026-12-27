@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -84,6 +83,24 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = prefs.eInk, onValueChange = { prefs.eInk = it }, role = Role.Switch),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("E-ink mode")
+                    Text(
+                        "Plain black on white, with stronger outlines and no animations, for a black and white e-ink screen. " +
+                            "This device only.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = prefs.eInk, onCheckedChange = null)
+            }
+
+            HorizontalDivider()
             Text("Reading", style = MaterialTheme.typography.titleMedium)
             var tapWords by remember { mutableStateOf(prefs.tapWords) }
             Row(
@@ -114,7 +131,7 @@ fun SettingsScreen(
                 value = apiKeyText,
                 onValueChange = { apiKeyText = it.trim(); status = null },
                 label = { Text("Anthropic API key") },
-                placeholder = { Text("sk-ant-…") },
+                placeholder = { Hint("sk-ant-…") },
                 singleLine = true,
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -144,7 +161,7 @@ fun SettingsScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { save(); status = "Saved." }) { Text("Save") }
+                MainButton(onClick = { save(); status = "Saved." }) { Text("Save") }
                 OutlinedButton(
                     enabled = apiKeyText.isNotBlank(),
                     onClick = {
@@ -212,7 +229,7 @@ private fun GoogleKeyField(ai: AiSettings, onChange: () -> Unit) {
             value = googleKey,
             onValueChange = { googleKey = it.trim(); ai.googleKey = googleKey; status = null; onChange() },
             label = { Text("Google Cloud API key") },
-            placeholder = { Text("AIza…") },
+            placeholder = { Hint("AIza…") },
             singleLine = true,
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -261,7 +278,7 @@ fun GitHubTokenField(ai: AiSettings, onChange: () -> Unit = {}) {
             value = token,
             onValueChange = { token = it.trim(); ai.githubToken = token; onChange() },
             label = { Text("GitHub token") },
-            placeholder = { Text("github_pat_…") },
+            placeholder = { Hint("github_pat_…") },
             singleLine = true,
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -327,7 +344,7 @@ fun KeysBackupControls(backup: KeysBackup, onRestored: () -> Unit, compact: Bool
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!compact) {
-                Button(onClick = { backupStatus = null; saveFile.launch(KeysBackup.SUGGESTED_NAME) }) {
+                MainButton(onClick = { backupStatus = null; saveFile.launch(KeysBackup.SUGGESTED_NAME) }) {
                     Text("Save backup file…")
                 }
             }

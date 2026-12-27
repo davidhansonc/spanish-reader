@@ -99,7 +99,8 @@ fun ReferencePanel(
             shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
             color = colors.surfaceContainerLow,
             tonalElevation = 2.dp,
-            shadowElevation = 12.dp,
+            shadowElevation = shadow(12.dp),
+            border = eInkBorder(2.dp),
         ) {
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 8.dp),
@@ -179,7 +180,7 @@ internal fun WordInput(query: String, onType: ((String) -> Unit)? = null, onQuer
             value = text,
             onValueChange = { text = it; onType?.invoke(it) },
             singleLine = true,
-            placeholder = { Text("Spanish or English") },
+            placeholder = { Hint("Spanish or English") },
             textStyle = MaterialTheme.typography.titleMedium.copy(fontFamily = ReaderFont),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,
@@ -258,7 +259,7 @@ private fun AnalysisBlock(a: Analysis, onLookup: (String) -> Unit, hereTag: Stri
         val written = if (a.clitics.isEmpty()) a.form else (listOf(a.form) + a.clitics).joinToString(" + ")
         withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(written) }
         append("  →  ")
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) { append(a.lemma) }
+        withStyle(linkSpan().copy(fontWeight = FontWeight.Bold)) { append(a.lemma) }
         append("  ")
         append(posLabel(a.pos))
         if (a.via.isNotEmpty() && a.via != a.lemma) append("  (as ${a.via})")

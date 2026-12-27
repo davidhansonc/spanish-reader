@@ -78,7 +78,7 @@ internal fun TranslationCard(t: PhraseTranslation) {
     val colors = MaterialTheme.colorScheme
     val result = t.result
     val from = t.from ?: result?.from
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh, border = eInkBorder()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 "Google Translate" + if (from != null) ", ${from.label} to ${from.other.label}" else "",
@@ -90,7 +90,9 @@ internal fun TranslationCard(t: PhraseTranslation) {
                 !t.hasKey -> Text("To see the translation here, add a Google Cloud API key in Settings.")
                 error != null -> Text(error, color = colors.error)
                 // While the other direction is on its way, the old answer would be wrong.
-                result == null || result.from != from -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                result == null || result.from != from ->
+                    if (LocalEInk.current) Text("Translating…")
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 else -> SelectionContainer {
                     Text(result.text, fontFamily = ReaderFont, style = MaterialTheme.typography.titleLarge)
                 }

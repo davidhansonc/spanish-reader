@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -140,7 +138,7 @@ fun ReaderScreen(
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                AppMenu(menu, onDismiss = { menu = false }) {
                     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Text size")
                         TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(12f); prefs.fontSize = fontSize }) {
@@ -390,6 +388,6 @@ private fun ChapterFooter(prevId: Long?, nextId: Long?, onGoToChapter: (Long) ->
     ) {
         if (prevId != null) OutlinedButton(onClick = { onGoToChapter(prevId) }) { Text("← Previous") }
         else Spacer(Modifier.width(1.dp))
-        if (nextId != null) Button(onClick = { onGoToChapter(nextId) }) { Text("Next →") }
+        if (nextId != null) MainButton(onClick = { onGoToChapter(nextId) }) { Text("Next →") }
     }
 }

@@ -9,18 +9,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -200,7 +196,7 @@ fun WordsToAnkiSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    AppSheet(onDismiss) {
         LazyColumn(
             Modifier.fillMaxWidth().imePadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -217,7 +213,7 @@ fun WordsToAnkiSheet(
             item(key = "count") {
                 val p = picks
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (p == null) CircularProgressIndicator() else Text(countLine(p, filter.forms, inAnki != null))
+                    if (p == null) Busy() else Text(countLine(p, filter.forms, inAnki != null))
                     if (filter.forms) {
                         Note(
                             if (hasAi) "Each form with its sentence and the AI’s translation of it there. The number of uses is the dictionary word’s."
@@ -238,7 +234,7 @@ fun WordsToAnkiSheet(
                     val translateLabel = "Translate " + (if (lot < untranslated.size) "$lot of ${untranslated.size}" else "$lot") + " with AI"
                     val toAdd = ready.isNotEmpty() || untranslated.isEmpty()
                     if (toAdd) {
-                        Button(
+                        MainButton(
                             enabled = busy == null && ready.isNotEmpty() && anki.access != AnkiAccess.NotInstalled,
                             onClick = ::add,
                         ) { Text(busy ?: if (ready.isEmpty()) "Nothing to add" else "Add ${counted(ready.size, filter.forms)} to Anki") }
@@ -246,7 +242,7 @@ fun WordsToAnkiSheet(
                             OutlinedButton(onClick = ::translate) { Text(translateLabel) }
                         }
                     } else {
-                        Button(enabled = busy == null, onClick = ::translate) { Text(busy ?: translateLabel) }
+                        MainButton(enabled = busy == null, onClick = ::translate) { Text(busy ?: translateLabel) }
                     }
                 }
             }
