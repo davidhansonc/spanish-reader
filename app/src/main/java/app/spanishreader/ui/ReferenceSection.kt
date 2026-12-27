@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -257,7 +256,7 @@ private fun FoundWords(
         ) + lookUpWords(dict, query).map { Found(it, dict.articles(it)) }
     }
     if (found == null) {
-        Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { Busy() }
         return
     }
     if (found.all { it.result.isEmpty && it.articles.isEmpty() }) {
@@ -497,7 +496,7 @@ private fun ThesaurusSense(s: RefSense, of: String, onLookup: (String) -> Unit) 
 /** Synonyms, opposites, broader and narrower words; tap one to look it up. */
 @Composable
 private fun RelatedWords(s: RefSense, onLookup: (String) -> Unit, modifier: Modifier = Modifier) {
-    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
+    val link = TextLinkStyles(linkSpan())
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(
             null to s.synonyms, "Opposite" to s.antonyms, "Broader" to s.broader, "Narrower" to s.narrower,

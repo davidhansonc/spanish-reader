@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,19 +60,22 @@ fun ScreenScaffold(
     Scaffold(
         snackbarHost = snackbarHost,
         topBar = {
-            TopAppBar(
-                title = {
-                    TitleBlock(title, subtitle)
-                },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Column {
+                TopAppBar(
+                    title = {
+                        TitleBlock(title, subtitle)
+                    },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
                         }
-                    }
-                },
-                actions = actions,
-            )
+                    },
+                    actions = actions,
+                )
+                if (LocalEInk.current) HorizontalDivider()
+            }
         },
         content = content,
     )
@@ -95,7 +98,7 @@ private fun TitleBlock(title: String, subtitle: String?) {
 
 @Composable
 fun Loading(padding: PaddingValues) {
-    Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { Busy() }
 }
 
 /** Lowercase and strip accents so "garcia" matches "García" and "nino" matches "niño". */

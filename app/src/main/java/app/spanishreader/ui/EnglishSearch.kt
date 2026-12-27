@@ -62,7 +62,7 @@ private fun MatchRow(m: EnglishMatch, onLookup: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().clickable { onLookup(m.entry.word) }.padding(vertical = 6.dp)) {
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append(m.entry.word) }
+                withStyle(linkSpan()) { append(m.entry.word) }
                 withStyle(MaterialTheme.typography.labelLarge.toSpanStyle().copy(fontStyle = FontStyle.Italic, color = muted)) {
                     append("  " + listOfNotNull(posLabel(m.entry.pos), genderLabel(m.entry.gender)).joinToString(", "))
                 }
@@ -87,10 +87,11 @@ private fun MatchRow(m: EnglishMatch, onLookup: (String) -> Unit) {
 internal fun EnglishCard(word: String, matches: List<EnglishMatch>, onLookup: (String) -> Unit) {
     // A borrowed word (house, the music) is more likely meant as English: its meanings are open from the start.
     var open by rememberSaveable(word) { mutableStateOf(matches.any { it.entry.word.equals(word, ignoreCase = true) }) }
-    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
+    val link = TextLinkStyles(linkSpan())
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = eInkBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {

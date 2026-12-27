@@ -163,7 +163,7 @@ fun TapText(text: String, blockKey: Any, modifier: Modifier = Modifier, style: T
         state.blocks[blockKey] = block
         onDispose { if (state.blocks[blockKey] === block) state.blocks.remove(blockKey) }
     }
-    val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    val highlight = if (LocalEInk.current) EInkHighlight else MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
     Text(
         text,
         style = style,
@@ -284,8 +284,8 @@ private fun WordCard(
                 shape = RoundedCornerShape(12.dp),
                 color = colors.surfaceContainerHigh,
                 contentColor = colors.onSurface,
-                border = BorderStroke(1.dp, colors.outlineVariant),
-                shadowElevation = 6.dp,
+                border = eInkBorder() ?: BorderStroke(1.dp, colors.outlineVariant),
+                shadowElevation = shadow(6.dp),
                 modifier = Modifier.widthIn(max = 400.dp).semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {

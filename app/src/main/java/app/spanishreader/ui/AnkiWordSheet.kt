@@ -9,17 +9,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,7 +170,7 @@ fun AnkiWordSheet(target: AnkiWordTarget, vm: LibraryViewModel, onDismiss: () ->
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    AppSheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -185,7 +181,7 @@ fun AnkiWordSheet(target: AnkiWordTarget, vm: LibraryViewModel, onDismiss: () ->
                 return@Column
             }
             if (readings == null) {
-                CircularProgressIndicator()
+                Busy()
                 return@Column
             }
             AnkiAccessNote(anki)
@@ -237,7 +233,7 @@ fun AnkiWordSheet(target: AnkiWordTarget, vm: LibraryViewModel, onDismiss: () ->
             HorizontalDivider()
             DeckField(deck, anki.decks)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = !adding && anki.access != AnkiAccess.NotInstalled, onClick = ::add) {
+            MainButton(enabled = !adding && anki.access != AnkiAccess.NotInstalled, onClick = ::add) {
                 Text(if (adding) "Adding…" else "Add to Anki")
             }
         }

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -172,7 +170,7 @@ fun UpdateControls(
                 OutlinedButton(onClick = onCheck) {
                     Text(if (firstInstall) "Check for the $what" else "Check for updates")
                 }
-            UpdateState.Checking -> CircularProgressIndicator()
+            UpdateState.Checking -> Busy()
             UpdateState.UpToDate -> {
                 Text("The $what is up to date.")
                 OutlinedButton(onClick = onCheck) { Text("Check again") }
@@ -182,12 +180,13 @@ fun UpdateControls(
                     if (firstInstall) "${what.replaceFirstChar { it.uppercase() }}: ${u.manifest.sizeMb} MB"
                     else "A new $what is available (${u.manifest.sizeMb} MB).",
                 )
-                Button(onClick = { onDownload(u.manifest) }) { Text("Download") }
+                MainButton(onClick = { onDownload(u.manifest) }) { Text("Download") }
             }
             is UpdateState.AppTooOld ->
                 Text("A newer $what is available, but it needs a newer version of the app.")
             is UpdateState.Downloading -> {
-                LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
+                // In e-ink mode the percentage says it.
+                if (!LocalEInk.current) LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
                 Text(if (u.progress >= 1f) "Unpacking…" else "${(u.progress * 100).toInt()}%")
                 OutlinedButton(onClick = onCancel) { Text("Cancel") }
             }

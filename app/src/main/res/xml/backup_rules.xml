@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: back up reading positions, never the API key or the library. -->
+<!-- Android 11 and older: back up reading positions, never the API key, this device's display mode or the library. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="ai.xml" />
+    <exclude domain="sharedpref" path="device.xml" />
     <exclude domain="file" path="spanish.db" />
 </full-backup-content>

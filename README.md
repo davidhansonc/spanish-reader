@@ -147,6 +147,13 @@ headwords with senses, gender and etymology, plus every inflected form with its 
 the forms Wiktionary lists. The Build dictionary workflow publishes it monthly to the
 `library` release as `dictionary.db.gz` + `dictionary-manifest.json`.
 
+## E-ink mode
+
+Settings → **E-ink mode** gives the app a look for black and white e-ink screens, matched to Ministry Player's:
+black on white (even when the phone is in dark mode), outlines and underlines in place of shading and color, and no
+animations or shadows. It is off by default and kept on the device only. `ui/EInk.kt` has the colors and the helpers
+that new screens should use (`MainButton`, `AppMenu`, `eInkBorder`, `shadow`, `linkSpan`, `Busy`, `AppSheet`).
+
 ## Library downloads
 
 The app reads `libraryManifestUrl` from `gradle.properties` (CI passes this repository's

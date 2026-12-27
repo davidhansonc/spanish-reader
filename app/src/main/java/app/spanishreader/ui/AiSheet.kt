@@ -1,6 +1,7 @@
 package app.spanishreader.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,17 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,10 +81,7 @@ fun AiSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    AppSheet(onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -104,7 +98,15 @@ fun AiSheet(
             )
             TabRow(selectedTabIndex = action.ordinal) {
                 AiAction.entries.forEach { a ->
-                    Tab(selected = a == action, onClick = { action = a }, text = { Text(a.label) })
+                    val inverted = LocalEInk.current && a == action
+                    Tab(
+                        selected = a == action,
+                        onClick = { action = a },
+                        text = { Text(a.label) },
+                        modifier = if (inverted) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
+                        selectedContentColor = with(MaterialTheme.colorScheme) { if (inverted) onSecondaryContainer else primary },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -121,9 +123,9 @@ fun AiSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text("Add your Anthropic API key in Settings to use Translate, Simplify, Parse and Define.")
-                        Button(onClick = onOpenSettings) { Text("Open Settings") }
+                        MainButton(onClick = onOpenSettings) { Text("Open Settings") }
                     }
-                    result == null -> CircularProgressIndicator()
+                    result == null -> Busy()
                     result.isFailure -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             result.exceptionOrNull()?.message ?: "Something went wrong.",

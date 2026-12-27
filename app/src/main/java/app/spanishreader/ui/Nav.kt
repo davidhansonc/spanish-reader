@@ -2,6 +2,11 @@ package app.spanishreader.ui
 
 import android.app.Activity
 import android.widget.Toast
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.runtime.Composable
@@ -43,7 +48,14 @@ fun AppNav(library: Library, vm: LibraryViewModel) {
         vm.link = null
     }
 
-    NavHost(nav, startDestination = "authors") {
+    // Screens fade into each other, except in e-ink mode.
+    val eInk = LocalEInk.current
+    NavHost(
+        nav,
+        startDestination = "authors",
+        enterTransition = { if (eInk) EnterTransition.None else fadeIn(tween(700)) },
+        exitTransition = { if (eInk) ExitTransition.None else fadeOut(tween(700)) },
+    ) {
         composable("authors") {
             AuthorsScreen(
                 library = library,

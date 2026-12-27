@@ -130,7 +130,7 @@ fun AuthorsScreen(
                         }
                     }
                 },
-                placeholder = { Text("Search authors and titles") },
+                placeholder = { Hint("Search authors and titles") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier
@@ -148,6 +148,7 @@ fun AuthorsScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .clickable { onContinue(continueId) },
+                            border = eInkBorder(),
                         ) {
                             ListItem(
                                 overlineContent = { Text("Continue reading") },

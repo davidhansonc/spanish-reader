@@ -22,8 +22,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -97,7 +95,7 @@ fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> 
         } else null,
         onBack = onBack,
         actions = {
-            if (news.refreshing) CircularProgressIndicator(Modifier.padding(12.dp), strokeWidth = 2.dp)
+            if (news.refreshing) Busy(Modifier.padding(12.dp), "Updating…", strokeWidth = 2.dp)
             else IconButton(onClick = news::refreshNow) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh") }
         },
     ) { padding ->
@@ -124,7 +122,7 @@ fun NewsScreen(news: NewsStore, onBack: () -> Unit, onArticle: (NewsArticle) -> 
                             Text(source?.name ?: "All sources")
                             Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose a source")
                         }
-                        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                        AppMenu(choosing, onDismiss = { choosing = false }) {
                             DropdownMenuItem(text = { Text("All sources") }, onClick = { only = null; choosing = false })
                             NEWS_SOURCES.forEach { s ->
                                 DropdownMenuItem(text = { Text(s.name) }, onClick = { only = s.id; choosing = false })
